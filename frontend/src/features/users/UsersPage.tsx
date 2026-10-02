@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Pencil, ShieldCheck, UserCheck, UserX, Users as UsersIcon } from 'lucide-react'
+import type { Role, User } from '@/types'
+import { roleLabels } from '@/i18n/labels'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { DataTable, type Column } from '@/components/tables/DataTable'
+import { IconAction } from '@/components/tables/IconAction'
+import { Field, Input, Select, Switch } from '@/components/forms/Fields'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
+import { Avatar, SearchBar } from '@/components/ui/Misc'
+import { StatCard } from '@/components/ui/StatCard'
+import { useAuth } from '@/hooks/useAuth'
+import { useData } from '@/hooks/useData'
+import { useI18n } from '@/hooks/useI18n'
+import { useToast } from '@/hooks/useToast'
+import { normalizeSearch } from '@/utils/misc'
+
+const roles = Object.keys(roleLabels) as Role[]
+const roleTone: Record<Role, BadgeTone> = { admin: 'forest', editor: 'olive', reviewer: 'gold', contributor: 'neutral' }
+
+function EditUserDialog({ user, onClose, isSelf }: { user: User | null; onClose: () => void; isSelf: boolean }) {
+  const { t, pick } = useI18n()
+  const { updateUser } = useData()
+  const toast = useToast()
+  const schema = z.object({
+    name: z.string().trim().min(3, t('Name is required', 'الاسم مطلوب')),
+    organization: z.string().trim(),
+    role: z.enum(['admin', 'editor', 'reviewer', 'contributor']),
+    active: z.boolean(),
+  })
+  type Values = z.infer<typeof schema>
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<Values>({ resolver: zodResolver(schema) })
+
+  useEffect(() => {
+    if (user) reset({ name: user.name, organization: user.organization ?? '', role: user.role, active: user.active })
+  }, [user, reset])
+
+  const onSubmit = (v: Values) => {
+    if (!user) return
+    updateUser(user.id, { name: v.name, organization: v.organization || undefined, role: v.role, active: v.active })
+    toast.success(t('User updated', 'تم تحديث المستخدم'), v.role !== user.role ? t(`Role changed to ${roleLabels[v.role].en} (simulated).`, `تم تغيير الدور إلى ${roleLabels[v.role].ar} (محاكاة).`) : undefined)
+    onClose()
+  }
+
+  const role = watch('role')
+  const roleHelp: Record<Role, string> = {
+    admin: t('Full access, including users and settings.', 'صلاحيات كاملة تشمل المستخدمين والإعدادات.'),
+    editor: t('Create, edit and publish village content.', 'إنشاء محتوى القرى وتعديله ونشره.'),
+    reviewer: t('Approve or reject submissions.', 'قبول المساهمات أو رفضها.'),
+    contributor: t('Submit content for review.', 'إرسال المحتوى للمراجعة.'),
+  }
+
+  return (
+    <Dialog
+      open={!!user}
+      onClose={onClose}
+      title={t('Edit user', 'تعديل المستخدم')}
+      description={user?.email}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t('Cancel', 'إلغاء')}
+          </Button>
+          <Button type="submit" form="user-form">
+            {t('Save changes', 'حفظ التغييرات')}
+          </Button>
+        </>
+      }
+    >
+      <form id="user-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 pb-2">
+        <Field label={t('Full name', 'الاسم الكامل')} required error={errors.name?.message}>
+          {(id, d) => <Input id={id} aria-describedby={d} invalid={!!errors.name} {...register('name')} />}
+        </Field>
+        <Field label={t('Organisation', 'الجهة')}>
+          {(id) => <Input id={id} {...register('organization')} />}
+        </Field>
+        <Field label={t('Role', 'الدور')} hint={role ? roleHelp[role] : undefined}>
+          {(id, d) => (
+            <Select id={id} aria-describedby={d} disabled={isSelf} {...register('role')}>
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {pick(roleLabels[r])}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {isSelf && <p className="text-xs text-muted">{t('You cannot change your own role or status.', 'لا يمكنك تغيير دورك أو حالتك.')}</p>}
+        <div className="rounded-xl border border-stone-line p-4">
+          <Switch
+            checked={watch('active') ?? false}
+            onChange={(v) => setValue('active', v)}
+            disabled={isSelf}
+            label={t('Active account', 'حساب فعّال')}
+            description={t('Inactive users cannot sign in.', 'لا يستطيع المستخدمون غير الفعّالين تسجيل الدخول.')}
+          />
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+export function UsersPage() {
+  const { t, pick, formatDate, formatRelative, formatNumber } = useI18n()
+  const { users, updateUser } = useData()
+  const { user: me } = useAuth()
+  const toast = useToast()
+  const [q, setQ] = useState('')
+  const [role, setRole] = useState<Role | ''>('')
+  const [status, setStatus] = useState<'' | 'active' | 'inactive'>('')
+  const [editing, setEditing] = useState<User | null>(null)
+  const [toggling, setToggling] = useState<User | null>(null)
+
+  const rows = useMemo(() => {
+    const needle = normalizeSearch(q)
+    return users.filter(
+      (u) =>
+        (!role || u.role === role) &&
+        (!status || (status === 'active' ? u.active : !u.active)) &&
+        (!needle || normalizeSearch(`${u.name} ${u.email} ${u.organization ?? ''}`).includes(needle)),
+    )
+  }, [users, q, role, status])
+
+  const columns: Column<User>[] = [
+    {
+      key: 'name',
+      header: t('User', 'المستخدم'),
+      sortValue: (u) => u.name,
+      cell: (u) => (
+        <div className="flex items-center gap-3">
+          <Avatar name={u.name} />
+          <div className="min-w-0">
+            <p className="font-medium text-ink">
+              {u.name} {u.id === me?.id && <span className="text-xs text-accent-dark">({t('you', 'أنت')})</span>}
+            </p>
+            <p className="truncate text-xs text-muted" dir="ltr">
+              {u.email}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    { key: 'role', header: t('Role', 'الدور'), sortValue: (u) => u.role, cell: (u) => <Badge tone={roleTone[u.role]}>{pick(roleLabels[u.role])}</Badge> },
+    {
+      key: 'status',
+      header: t('Status', 'الحالة'),
+      sortValue: (u) => (u.active ? 1 : 0),
+      cell: (u) => (
+        <span className="inline-flex items-center gap-1.5 text-sm">
+          <span className={u.active ? 'size-2 rounded-full bg-olive-400' : 'size-2 rounded-full bg-limestone-dark'} />
+          {u.active ? t('Active', 'فعّال') : t('Inactive', 'غير فعّال')}
+        </span>
+      ),
+    },
+    { key: 'created', header: t('Created', 'تاريخ الإنشاء'), sortValue: (u) => u.createdAt, cell: (u) => <span className="whitespace-nowrap text-muted">{formatDate(u.createdAt)}</span> },
+    { key: 'last', header: t('Last active', 'آخر نشاط'), sortValue: (u) => u.lastActiveAt, cell: (u) => <span className="whitespace-nowrap text-muted">{formatRelative(u.lastActiveAt)}</span> },
+    {
+      key: 'actions',
+      header: <span className="sr-only">{t('Actions', 'الإجراءات')}</span>,
+      className: 'w-0',
+      cell: (u) => (
+        <div className="flex justify-end gap-0.5">
+          <IconAction label={t(`Edit ${u.name}`, `تعديل ${u.name}`)} onClick={() => setEditing(u)}>
+            <Pencil className="size-4" />
+          </IconAction>
+          {u.id !== me?.id && (
+            <IconAction label={u.active ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')} onClick={() => setToggling(u)} tone={u.active ? 'danger' : 'default'}>
+              {u.active ? <UserX className="size-4" /> : <UserCheck className="size-4" />}
+            </IconAction>
+          )}
+        </div>
+      ),
+    },
+  ]
+
+  return (
+    <div>
+      <PageHeader title={t('User management', 'إدارة المستخدمين')} description={t('Team members, their roles and account status. Changes here are simulated locally.', 'أعضاء الفريق وأدوارهم وحالة حساباتهم. التغييرات هنا محاكاة محلية.')} />
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label={t('Total users', 'إجمالي المستخدمين')} value={formatNumber(users.length)} icon={<UsersIcon className="size-5" />} tone="forest" />
+        <StatCard label={t('Active', 'فعّالون')} value={formatNumber(users.filter((u) => u.active).length)} icon={<UserCheck className="size-5" />} />
+        <StatCard label={t('Reviewers', 'المراجعون')} value={formatNumber(users.filter((u) => u.role === 'reviewer').length)} icon={<ShieldCheck className="size-5" />} tone="gold" />
+        <StatCard label={t('Contributors', 'المساهمون')} value={formatNumber(users.filter((u) => u.role === 'contributor').length)} icon={<UsersIcon className="size-5" />} tone="accent" />
+      </div>
+
+      <div className="card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-stone-line p-4 md:flex-row md:items-center">
+          <SearchBar value={q} onChange={setQ} placeholder={t('Search name, email or organisation…', 'ابحث بالاسم أو البريد أو الجهة…')} className="md:w-80" />
+          <Select value={role} onChange={(e) => setRole(e.target.value as Role | '')} aria-label={t('Role', 'الدور')} className="h-10 md:w-48">
+            <option value="">{t('All roles', 'جميع الأدوار')}</option>
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {pick(roleLabels[r])}
+              </option>
+            ))}
+          </Select>
+          <Select value={status} onChange={(e) => setStatus(e.target.value as '' | 'active' | 'inactive')} aria-label={t('Status', 'الحالة')} className="h-10 md:w-44">
+            <option value="">{t('Any status', 'أي حالة')}</option>
+            <option value="active">{t('Active', 'فعّال')}</option>
+            <option value="inactive">{t('Inactive', 'غير فعّال')}</option>
+          </Select>
+        </div>
+        <DataTable caption={t('Users', 'المستخدمون')} rows={rows} columns={columns} rowKey={(u) => u.id} initialSort={{ key: 'name', dir: 'asc' }} resetPageKey={`${q}|${role}|${status}`} />
+      </div>
+
+      <EditUserDialog user={editing} onClose={() => setEditing(null)} isSelf={editing?.id === me?.id} />
+      <ConfirmDialog
+        open={!!toggling}
+        onClose={() => setToggling(null)}
+        tone={toggling?.active ? 'danger' : 'primary'}
+        title={toggling?.active ? t('Deactivate this account?', 'إيقاف هذا الحساب؟') : t('Activate this account?', 'تفعيل هذا الحساب؟')}
+        description={toggling ? `${toggling.name} — ${toggling.email}` : undefined}
+        confirmLabel={toggling?.active ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')}
+        onConfirm={() => {
+          if (!toggling) return
+          updateUser(toggling.id, { active: !toggling.active })
+          toast.success(toggling.active ? t('Account deactivated (simulated)', 'تم إيقاف الحساب (محاكاة)') : t('Account activated (simulated)', 'تم تفعيل الحساب (محاكاة)'))
+        }}
+      />
+    </div>
+  )
+}
