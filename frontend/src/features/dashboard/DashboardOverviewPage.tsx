@@ -4,10 +4,11 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import { ArrowUpRight, ClipboardCheck, FileEdit, FilePlus2, Hourglass, LibraryBig, MapPinned, ShieldCheck, UsersRound } from 'lucide-react'
 import type { VerificationStatus } from '@/types'
 import { governorates } from '@/data/governorates'
-import { auditActionLabels, verificationLabels } from '@/i18n/labels'
+import { auditActionLabels, submissionKindLabels, verificationLabels } from '@/i18n/labels'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { VillagePhoto } from '@/components/brand/VillagePhoto'
-import { RecordStatusBadge, DemoBadge } from '@/components/ui/Badge'
+import { EmptyState } from '@/components/feedback/States'
+import { Badge, RecordStatusBadge, DemoBadge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Misc'
 import { ChartCard, StatCard } from '@/components/ui/StatCard'
@@ -55,7 +56,9 @@ export function DashboardOverviewPage() {
   const recent = [...villages].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5)
   const activity = auditLogs.slice(0, 7)
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? '—'
-  const pendingReviews = submissions.filter((s) => s.status === 'pending').length
+  const pending = submissions.filter((s) => s.status === 'pending').sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+  const pendingReviews = pending.length
+  const pendingList = pending.slice(0, 4)
 
   const hour = new Date().getHours()
   const greeting = hour < 12 ? t('Good morning', 'صباح الخير') : hour < 18 ? t('Good afternoon', 'مساء الخير') : t('Good evening', 'مساء الخير')
@@ -143,6 +146,43 @@ export function DashboardOverviewPage() {
         </ChartCard>
       </div>
 
+      <section className="card mt-6 overflow-hidden" aria-labelledby="pending-h">
+        <header className="flex items-center justify-between border-b border-stone-line px-5 py-4 sm:px-6">
+          <h2 id="pending-h" className="flex items-center gap-2 text-base font-semibold">
+            {t('Awaiting review', 'بانتظار المراجعة')}
+            {pendingReviews > 0 && <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-white">{formatNumber(pendingReviews)}</span>}
+          </h2>
+          <Link to="/dashboard/reviews" className="text-sm font-medium text-olive hover:text-accent-dark">
+            {t('Open review queue', 'فتح قائمة المراجعة')}
+          </Link>
+        </header>
+        {pendingList.length === 0 ? (
+          <EmptyState icon={<ClipboardCheck className="size-7" />} title={t('All caught up', 'لا توجد مراجعات معلّقة')} description={t('New submissions will appear here.', 'ستظهر المساهمات الجديدة هنا.')} className="py-10" />
+        ) : (
+          <ul className="grid grid-cols-1 divide-y divide-stone-line md:grid-cols-2 md:divide-y-0">
+            {pendingList.map((s) => {
+              const v = villages.find((x) => x.id === s.villageId)
+              return (
+                <li key={s.id} className="md:border-b md:border-stone-line md:odd:border-e">
+                  <Link to="/dashboard/reviews" className="flex items-center gap-3 px-5 py-3.5 transition hover:bg-beige/50 sm:px-6">
+                    <Avatar name={userName(s.submittedBy)} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-ink">
+                        {v ? pick(v.name) : s.villageId} — {pick(s.summary)}
+                      </span>
+                      <span className="block text-xs text-muted">
+                        {userName(s.submittedBy)} · {formatRelative(s.submittedAt)}
+                      </span>
+                    </span>
+                    <Badge tone="neutral">{pick(submissionKindLabels[s.kind])}</Badge>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.25fr_1fr]">
         <section className="card overflow-hidden">
           <header className="flex items-center justify-between border-b border-stone-line px-5 py-4 sm:px-6">
@@ -151,6 +191,7 @@ export function DashboardOverviewPage() {
               {t('View all', 'عرض الكل')}
             </Link>
           </header>
+          {recent.length === 0 && <EmptyState icon={<MapPinned className="size-7" />} title={t('No village records yet', 'لا توجد سجلات قرى بعد')} className="py-10" />}
           <ul className="divide-y divide-stone-line">
             {recent.map((v) => (
               <li key={v.id}>
@@ -181,6 +222,7 @@ export function DashboardOverviewPage() {
               {t('Audit log', 'سجل النشاط')}
             </Link>
           </header>
+          {activity.length === 0 && <EmptyState title={t('No activity recorded yet', 'لا يوجد نشاط مسجّل بعد')} className="py-10" />}
           <ol className="relative px-5 py-4 sm:px-6">
             {activity.map((a) => (
               <li key={a.id} className="relative flex gap-3 pb-4 last:pb-0">

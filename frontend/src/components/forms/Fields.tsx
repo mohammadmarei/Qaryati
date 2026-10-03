@@ -122,7 +122,7 @@ export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInp
   const cid = id ?? auto
   return (
     <label htmlFor={cid} className={cn('flex cursor-pointer items-start gap-2.5 text-sm', className)}>
-      <input ref={ref} id={cid} type="checkbox" className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-stone-line danger-forest" {...rest} />
+      <input ref={ref} id={cid} type="checkbox" className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-stone-line accent-forest" {...rest} />
       <span>
         <span className="text-ink">{label}</span>
         {description && <span className="block text-xs text-muted">{description}</span>}

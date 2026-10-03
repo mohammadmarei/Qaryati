@@ -80,7 +80,7 @@ export function MapPage() {
 
         {/* Results list */}
         {listOpen && (
-          <div id="map-list" className="absolute top-24 left-3 z-[420] max-h-[calc(100%-8rem)] w-72 animate-scale-in overflow-y-auto rounded-xl border border-stone-line bg-white p-1.5 shadow-lift">
+          <div id="map-list" className="absolute top-24 left-3 z-[420] max-h-[calc(100%-8rem)] w-[min(18rem,calc(100%-1.5rem))] animate-scale-in overflow-y-auto rounded-xl border border-stone-line bg-white p-1.5 shadow-lift sm:max-h-[calc(100%-15rem)]">
             {visible.length === 0 ? (
               <EmptyState title={t('No villages found', 'لا توجد قرى')} className="py-8" />
             ) : (
@@ -88,7 +88,11 @@ export function MapPage() {
                 <button
                   key={v.id}
                   type="button"
-                  onClick={() => select(v.id)}
+                  onClick={() => {
+                    select(v.id)
+                    // On phones the list would cover the selected-village card.
+                    if (window.matchMedia('(max-width: 639px)').matches) setListOpen(false)
+                  }}
                   aria-pressed={v.id === selectedId}
                   className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start transition', v.id === selectedId ? 'bg-accent-50' : 'hover:bg-paper')}
                 >

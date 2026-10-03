@@ -1,16 +1,24 @@
 import { BookMarked, Building2, Check, Eye, FileSearch, History, Landmark, LibraryBig, MapPin, MessagesSquare, Send, ShieldCheck, Sprout, Target, UsersRound } from 'lucide-react'
-import type { VerificationStatus } from '@/types'
+import type { Bilingual, VerificationStatus } from '@/types'
 import { images } from '@/data/images'
 import { PageHero, SectionHeading } from '@/components/layout/Sections'
 import { VerificationBadge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
+import { Avatar } from '@/components/ui/Misc'
 import { Reveal } from '@/components/ui/Reveal'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useI18n } from '@/hooks/useI18n'
 import { cn, container } from '@/utils/cn'
 
+const team: Bilingual[] = [
+  { ar: 'محمد مرعي', en: 'Mohammad Marei' },
+  { ar: 'عنان أبو خضر', en: 'Anan Abu Khader' },
+  { ar: 'أيهم ياسين', en: 'Ayham Yassin' },
+  { ar: 'كرم خضر', en: 'Karam Khader' },
+]
+
 export function AboutPage() {
-  const { t, formatNumber } = useI18n()
+  const { t, pick, lang, formatNumber } = useI18n()
   useDocumentTitle(t('About', 'عن قريتي'))
 
   const goals = [
@@ -179,14 +187,37 @@ export function AboutPage() {
           </ul>
           <div className="mt-8 flex flex-wrap gap-2">
             <ButtonLink to="/villages">{t('Explore the villages', 'استكشف القرى')}</ButtonLink>
-            <ButtonLink to="/contact" variant="secondary">
-              {t('Get in touch', 'تواصل معنا')}
+            <ButtonLink to="/map" variant="secondary">
+              {t('Open the map', 'افتح الخريطة')}
             </ButtonLink>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4">
           <img src={images.sebastia} alt={t('Historic stone architecture', 'عمارة حجرية تاريخية')} loading="lazy" className="h-72 w-full rounded-[14px] object-cover" />
           <img src={images.battir} alt={t('Agricultural terraces', 'مدرّجات زراعية')} loading="lazy" className="mt-10 h-72 w-full rounded-[14px] object-cover" />
+        </div>
+      </section>
+
+      {/* Team */}
+      <section id="team" className="scroll-mt-24 bg-mint py-[92px]">
+        <div className={container}>
+          <SectionHeading
+            id="team-h"
+            eyebrow={t('Project team', 'فريق المشروع')}
+            title={t('The people behind Qaryati', 'الفريق وراء قريتي')}
+            body={t('Qaryati was designed and built as a university Advanced Software Project.', 'صُمّمت «قريتي» وبُنيت ضمن مشروع جامعي في مساق البرمجيات المتقدمة.')}
+          />
+          <ul aria-labelledby="team-h" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {team.map((m) => (
+              <li key={m.en} className="flex items-center gap-4 rounded-[14px] border border-stone-line bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-lift">
+                <Avatar name={m.en} size="lg" />
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-forest">{pick(m)}</p>
+                  <p className={cn('text-xs text-muted', lang === 'ar' ? 'font-latin' : 'font-arabic')}>{lang === 'ar' ? m.en : m.ar}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </div>

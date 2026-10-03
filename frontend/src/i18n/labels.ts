@@ -1,5 +1,6 @@
 import type {
   AuditAction,
+  AuditLog,
   Bilingual,
   FacilityKind,
   HeritageKind,
@@ -93,6 +94,16 @@ export const heritageSectionLabels: Record<HeritageSection, Bilingual> = {
   culture: b('Cultural heritage', 'التراث الثقافي'),
   agriculture: b('Agriculture & economy', 'الزراعة والاقتصاد'),
   facilities: b('Public facilities', 'المرافق العامة'),
+}
+
+export const auditEntityLabels: Record<AuditLog['entityType'], Bilingual> = {
+  village: b('Village', 'قرية'),
+  population: b('Population record', 'سجل سكاني'),
+  source: b('Source', 'مصدر'),
+  heritage: b('Heritage entry', 'مدخل تراثي'),
+  user: b('User', 'مستخدم'),
+  review: b('Review', 'مراجعة'),
+  session: b('Session', 'جلسة'),
 }
 
 export const auditActionLabels: Record<AuditAction, Bilingual> = {

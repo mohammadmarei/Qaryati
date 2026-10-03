@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBlocker, useNavigate, useParams } from 'react-router'
 import { FormProvider, useForm, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, ArrowRight, Compass, Eye, Save, Send } from 'lucide-react'
@@ -48,6 +48,16 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
     handleSubmit,
     formState: { errors, isDirty },
   } = methods
+
+  // Guard unsaved work: confirm before leaving the form, warn on reload/close.
+  const leaveAllowed = useRef(false)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => isDirty && !leaveAllowed.current && currentLocation.pathname !== nextLocation.pathname)
+  useEffect(() => {
+    if (!isDirty) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [isDirty])
 
   const steps = [
     t('Basic information', 'المعلومات الأساسية'),
@@ -145,6 +155,7 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
     }
     setSubmitting(false)
     setConfirmOpen(false)
+    leaveAllowed.current = true
     toast.success(
       mode === 'create' ? t('Village submitted', 'تم إرسال القرية') : t('Changes saved', 'تم حفظ التغييرات'),
       status === 'pending' ? t('It is now in the review queue (demo).', 'أصبحت الآن في قائمة المراجعة (تجريبي).') : t('Saved locally in this demo workspace.', 'حُفظت محليًا في مساحة العمل التجريبية.'),
@@ -247,6 +258,24 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
           <p className="mt-3 text-sm text-muted">{t('New villages enter the review queue before they are published.', 'تدخل القرى الجديدة قائمة المراجعة قبل نشرها.')}</p>
         )}
       </Dialog>
+
+      <Dialog
+        open={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        size="sm"
+        title={t('Leave without saving?', 'المغادرة دون حفظ؟')}
+        description={t('You have unsaved changes in this form. Save a draft first to keep them.', 'لديك تغييرات غير محفوظة في هذا النموذج. احفظ مسودة أولًا للاحتفاظ بها.')}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => blocker.reset?.()}>
+              {t('Stay on this page', 'البقاء في الصفحة')}
+            </Button>
+            <Button variant="danger" onClick={() => blocker.proceed?.()}>
+              {t('Discard changes', 'تجاهل التغييرات')}
+            </Button>
+          </>
+        }
+      />
     </div>
   )
 }

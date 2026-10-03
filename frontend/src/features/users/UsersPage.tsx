@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Pencil, ShieldCheck, UserCheck, UserX, Users as UsersIcon } from 'lucide-react'
+import { ArrowRight, Pencil, ShieldCheck, UserCheck, UserX, Users as UsersIcon } from 'lucide-react'
 import type { Role, User } from '@/types'
 import { roleLabels } from '@/i18n/labels'
+import { RestrictedState } from '@/components/feedback/States'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { IconAction } from '@/components/tables/IconAction'
@@ -19,6 +20,7 @@ import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { normalizeSearch } from '@/utils/misc'
+import { can } from '../auth/permissions'
 
 const roles = Object.keys(roleLabels) as Role[]
 const roleTone: Record<Role, BadgeTone> = { admin: 'forest', editor: 'olive', reviewer: 'gold', contributor: 'neutral' }
@@ -43,15 +45,29 @@ function EditUserDialog({ user, onClose, isSelf }: { user: User | null; onClose:
     formState: { errors },
   } = useForm<Values>({ resolver: zodResolver(schema) })
 
+  // Role and status changes get an explicit confirmation step before saving.
+  const [pending, setPending] = useState<Values | null>(null)
+  const [lastUser, setLastUser] = useState(user)
+  if (user !== lastUser) {
+    setLastUser(user)
+    setPending(null)
+  }
+
   useEffect(() => {
     if (user) reset({ name: user.name, organization: user.organization ?? '', role: user.role, active: user.active })
   }, [user, reset])
 
-  const onSubmit = (v: Values) => {
+  const apply = (v: Values) => {
     if (!user) return
     updateUser(user.id, { name: v.name, organization: v.organization || undefined, role: v.role, active: v.active })
     toast.success(t('User updated', 'تم تحديث المستخدم'), v.role !== user.role ? t(`Role changed to ${roleLabels[v.role].en} (simulated).`, `تم تغيير الدور إلى ${roleLabels[v.role].ar} (محاكاة).`) : undefined)
     onClose()
+  }
+
+  const onSubmit = (v: Values) => {
+    if (!user) return
+    if (v.role !== user.role || v.active !== user.active) setPending(v)
+    else apply(v)
   }
 
   const role = watch('role')
@@ -66,20 +82,54 @@ function EditUserDialog({ user, onClose, isSelf }: { user: User | null; onClose:
     <Dialog
       open={!!user}
       onClose={onClose}
-      title={t('Edit user', 'تعديل المستخدم')}
+      title={pending ? t('Confirm account changes', 'تأكيد تغييرات الحساب') : t('Edit user', 'تعديل المستخدم')}
       description={user?.email}
       footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {t('Cancel', 'إلغاء')}
-          </Button>
-          <Button type="submit" form="user-form">
-            {t('Save changes', 'حفظ التغييرات')}
-          </Button>
-        </>
+        pending ? (
+          <>
+            <Button variant="outline" onClick={() => setPending(null)}>
+              {t('Back', 'رجوع')}
+            </Button>
+            <Button variant={pending.active ? 'primary' : 'danger'} onClick={() => apply(pending)}>
+              {t('Confirm changes', 'تأكيد التغييرات')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="outline" onClick={onClose}>
+              {t('Cancel', 'إلغاء')}
+            </Button>
+            <Button type="submit" form="user-form">
+              {t('Save changes', 'حفظ التغييرات')}
+            </Button>
+          </>
+        )
       }
     >
-      <form id="user-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 pb-2">
+      {pending && user && (
+        <div className="space-y-3 pb-2" role="status">
+          <p className="text-sm text-ink/80">{t(`These changes affect what ${user.name} can do in the workspace.`, `تؤثر هذه التغييرات على ما يستطيع ${user.name} فعله في مساحة العمل.`)}</p>
+          <dl className="space-y-2 rounded-2xl bg-paper p-4 text-sm">
+            {pending.role !== user.role && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <dt className="text-muted">{t('Role', 'الدور')}</dt>
+                <dd className="flex items-center gap-1.5">
+                  <Badge tone={roleTone[user.role]}>{pick(roleLabels[user.role])}</Badge>
+                  <ArrowRight className="size-3.5 text-muted rtl:rotate-180" aria-label={t('to', 'إلى')} />
+                  <Badge tone={roleTone[pending.role]}>{pick(roleLabels[pending.role])}</Badge>
+                </dd>
+              </div>
+            )}
+            {pending.active !== user.active && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <dt className="text-muted">{t('Account status', 'حالة الحساب')}</dt>
+                <dd className="font-medium">{pending.active ? t('Will be activated', 'سيُفعَّل') : t('Will be deactivated', 'سيُوقَف')}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+      <form id="user-form" onSubmit={handleSubmit(onSubmit)} noValidate className={pending ? 'hidden' : 'space-y-4 pb-2'}>
         <Field label={t('Full name', 'الاسم الكامل')} required error={errors.name?.message}>
           {(id, d) => <Input id={id} aria-describedby={d} invalid={!!errors.name} {...register('name')} />}
         </Field>
@@ -148,6 +198,7 @@ export function UsersPage() {
             <p className="truncate text-xs text-muted" dir="ltr">
               {u.email}
             </p>
+            {u.organization && <p className="truncate text-xs text-sage">{u.organization}</p>}
           </div>
         </div>
       ),
@@ -185,9 +236,20 @@ export function UsersPage() {
     },
   ]
 
+  const header = <PageHeader title={t('User management', 'إدارة المستخدمين')} description={t('Team members, their roles and account status. Changes here are simulated locally.', 'أعضاء الفريق وأدوارهم وحالة حساباتهم. التغييرات هنا محاكاة محلية.')} />
+
+  if (!can.manageUsers(me?.role)) {
+    return (
+      <div>
+        {header}
+        <RestrictedState />
+      </div>
+    )
+  }
+
   return (
     <div>
-      <PageHeader title={t('User management', 'إدارة المستخدمين')} description={t('Team members, their roles and account status. Changes here are simulated locally.', 'أعضاء الفريق وأدوارهم وحالة حساباتهم. التغييرات هنا محاكاة محلية.')} />
+      {header}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('Total users', 'إجمالي المستخدمين')} value={formatNumber(users.length)} icon={<UsersIcon className="size-5" />} tone="forest" />

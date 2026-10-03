@@ -8,7 +8,7 @@ import { sourceTypeLabels } from '@/i18n/labels'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { IconAction } from '@/components/tables/IconAction'
-import { DateInput, Field, Input, Select } from '@/components/forms/Fields'
+import { DateInput, Field, Input, Select, Textarea } from '@/components/forms/Fields'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
@@ -37,6 +37,8 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
       .refine((u) => u === '' || /^https?:\/\/\S+\.\S+/.test(u), t('Enter a full URL starting with http(s)://', 'أدخل رابطًا كاملًا يبدأ بـ http(s)://')),
     publishedAt: z.string().min(1, t('Publication date is required', 'تاريخ النشر مطلوب')),
     villageIds: z.array(z.string()),
+    noteAr: z.string().trim().max(300, t('Keep the note under 300 characters', 'اجعل الملاحظة أقل من 300 حرف')),
+    noteEn: z.string().trim().max(300, t('Keep the note under 300 characters', 'اجعل الملاحظة أقل من 300 حرف')),
   })
   type Values = z.infer<typeof schema>
   const {
@@ -57,11 +59,14 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
         url: source?.url ?? '',
         publishedAt: source?.publishedAt.slice(0, 10) ?? '',
         villageIds: source?.villageIds ?? [],
+        noteAr: source?.note?.ar ?? '',
+        noteEn: source?.note?.en ?? '',
       })
   }, [open, source, reset])
 
   const onSubmit = (v: Values) => {
-    saveSource({ id: source?.id ?? uid('src'), title: v.title, type: v.type, author: v.author || undefined, reference: v.reference, url: v.url || undefined, publishedAt: v.publishedAt, villageIds: v.villageIds, note: source?.note })
+    const note = v.noteAr || v.noteEn ? { ar: v.noteAr, en: v.noteEn } : undefined
+    saveSource({ id: source?.id ?? uid('src'), title: v.title, type: v.type, author: v.author || undefined, reference: v.reference, url: v.url || undefined, publishedAt: v.publishedAt, villageIds: v.villageIds, note })
     toast.success(source ? t('Source updated', 'تم تحديث المصدر') : t('Source added', 'تمت إضافة المصدر'))
     onClose()
   }
@@ -137,6 +142,17 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
             </fieldset>
           )}
         />
+        <fieldset>
+          <legend className="text-sm font-medium text-ink">{t('Notes (optional)', 'ملاحظات (اختياري)')}</legend>
+          <div className="mt-2 grid gap-4 sm:grid-cols-2">
+            <Field label={<span className="text-xs font-normal text-muted">{t('Arabic', 'العربية')}</span>} error={errors.noteAr?.message}>
+              {(id, d) => <Textarea id={id} rows={2} dir="rtl" lang="ar" aria-describedby={d} invalid={!!errors.noteAr} {...register('noteAr')} />}
+            </Field>
+            <Field label={<span className="text-xs font-normal text-muted">English</span>} error={errors.noteEn?.message}>
+              {(id, d) => <Textarea id={id} rows={2} dir="ltr" lang="en" aria-describedby={d} invalid={!!errors.noteEn} {...register('noteEn')} />}
+            </Field>
+          </div>
+        </fieldset>
       </form>
     </Dialog>
   )
@@ -181,6 +197,7 @@ export function SourcesPage() {
           <p className="mt-0.5 text-xs text-muted" dir="auto">
             {[s.author, s.reference].filter(Boolean).join(' — ')}
           </p>
+          {pick(s.note) && <p className="mt-1 line-clamp-2 text-xs text-ink/70">{pick(s.note)}</p>}
         </div>
       ),
     },
@@ -262,7 +279,21 @@ export function SourcesPage() {
             ))}
           </Select>
         </div>
-        <DataTable caption={t('Sources', 'المصادر')} rows={rows} columns={columns} rowKey={(s) => s.id} initialSort={{ key: 'date', dir: 'desc' }} resetPageKey={`${q}|${type}|${villageId}`} />
+        <DataTable
+          caption={t('Sources', 'المصادر')}
+          rows={rows}
+          columns={columns}
+          rowKey={(s) => s.id}
+          initialSort={{ key: 'date', dir: 'desc' }}
+          resetPageKey={`${q}|${type}|${villageId}`}
+          emptyTitle={t('No sources match', 'لا توجد مصادر مطابقة')}
+          emptyDescription={t('Try another search or clear a filter.', 'جرّب بحثًا آخر أو أزل أحد عوامل التصفية.')}
+          emptyAction={
+            <Button variant="outline" icon={<Plus className="size-4" />} onClick={() => setDialog({ open: true, source: null })}>
+              {t('Add source', 'إضافة مصدر')}
+            </Button>
+          }
+        />
       </div>
 
       <SourceDialog open={dialog.open} source={dialog.source} onClose={() => setDialog({ open: false, source: null })} />

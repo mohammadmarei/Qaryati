@@ -88,6 +88,7 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
       onClose={onClose}
       size="lg"
       title={entry ? t('Edit entry', 'تعديل المدخل') : t(`Add to ${heritageSectionLabels[section].en}`, `إضافة إلى ${heritageSectionLabels[section].ar}`)}
+      description={entry ? t(`Section: ${heritageSectionLabels[section].en}`, `القسم: ${heritageSectionLabels[section].ar}`) : undefined}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>

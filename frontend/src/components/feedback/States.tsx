@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { CloudOff, Inbox, RefreshCw } from 'lucide-react'
+import { CloudOff, Inbox, RefreshCw, ShieldAlert } from 'lucide-react'
 import { useI18n } from '@/hooks/useI18n'
 import { cn } from '@/utils/cn'
-import { Button } from '../ui/Button'
+import { Button, ButtonLink } from '../ui/Button'
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn('skeleton rounded-xl', className)} aria-hidden />
@@ -41,6 +41,25 @@ export function EmptyState({ title, description, action, icon, className }: { ti
       <h3 className="text-base font-semibold text-ink">{title}</h3>
       {description && <p className="mt-1.5 max-w-sm text-sm text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  )
+}
+
+/** Shown when the signed-in role is not expected to use a dashboard area. */
+export function RestrictedState({ className }: { className?: string }) {
+  const { t } = useI18n()
+  return (
+    <div className={cn('card', className)}>
+      <EmptyState
+        icon={<ShieldAlert className="size-7" />}
+        title={t('Administrators only', 'للمسؤولين فقط')}
+        description={t('This area is reserved for administrator accounts. Ask an administrator if you need access.', 'هذا القسم مخصّص لحسابات مدير النظام. تواصل مع مدير النظام إذا احتجت إلى الوصول.')}
+        action={
+          <ButtonLink to="/dashboard" variant="outline">
+            {t('Back to dashboard', 'العودة إلى لوحة التحكم')}
+          </ButtonLink>
+        }
+      />
     </div>
   )
 }

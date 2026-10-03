@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { BookOpen, Building2, Check, ChevronLeft, FileText, MessageSquareText, Search, UsersRound } from 'lucide-react'
+import { BookOpen, Building2, Check, ChevronLeft, FileText, Map as MapIcon, MessageSquareText, Search, UsersRound } from 'lucide-react'
 import { governorates } from '@/data/governorates'
 import { images } from '@/data/images'
 import { ButtonLink, Button } from '@/components/ui/Button'
@@ -78,6 +78,12 @@ export function HeroSection() {
             </Link>
           ))}
         </div>
+
+        <Link to="/map" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-gold-light transition hover:text-white">
+          <MapIcon className="size-4" aria-hidden />
+          {t('Or browse every village on the interactive map', 'أو تصفّح القرى على الخريطة التفاعلية')}
+          <ChevronLeft className="size-4 ltr:rotate-180" aria-hidden />
+        </Link>
       </div>
     </section>
   )

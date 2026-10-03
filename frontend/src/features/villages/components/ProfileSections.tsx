@@ -141,8 +141,15 @@ const facilityIcons: Record<FacilityKind, typeof Users> = {
   other: Store,
 }
 
+/** Quiet placeholder for a profile section that has no content yet. */
+export function NoInfo() {
+  const { t } = useI18n()
+  return <p className="rounded-xl border border-dashed border-stone-line bg-white px-4 py-5 text-center text-sm text-muted">{t('No information available yet.', 'لا تتوفر معلومات بعد.')}</p>
+}
+
 export function Facilities({ village }: { village: Village }) {
   const { pick, formatNumber } = useI18n()
+  if (!village.facilities.length) return <NoInfo />
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {village.facilities.map((f) => {
@@ -168,29 +175,35 @@ export function Facilities({ village }: { village: Village }) {
 
 export function Agriculture({ village }: { village: Village }) {
   const { pick, t } = useI18n()
+  const { practices, crops, economy } = village.agriculture
+  if (!pick(practices) && !crops.length && !economy.length && !village.culture.length) return <NoInfo />
   return (
     <div className="space-y-5">
-      <p className="leading-loose text-[#475569]">{pick(village.agriculture.practices)}</p>
-      <div>
-        <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Major crops', 'المحاصيل الرئيسية')}</h3>
-        <ul className="flex flex-wrap gap-2">
-          {village.agriculture.crops.map((c) => (
-            <li key={c.en} className="rounded-full border border-olive-200 bg-accent-50 px-3.5 py-1.5 text-[13px] font-bold text-forest">
-              {pick(c)}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Local economy', 'الاقتصاد المحلي')}</h3>
-        <ul className="flex flex-wrap gap-2">
-          {village.agriculture.economy.map((e) => (
-            <li key={e.en} className="rounded-full border border-stone-line bg-white px-3.5 py-1.5 text-[13px] text-[#475569]">
-              {pick(e)}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {pick(practices) && <p className="leading-loose text-[#475569]">{pick(practices)}</p>}
+      {crops.length > 0 && (
+        <div>
+          <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Major crops', 'المحاصيل الرئيسية')}</h3>
+          <ul className="flex flex-wrap gap-2">
+            {crops.map((c) => (
+              <li key={c.en} className="rounded-full border border-olive-200 bg-accent-50 px-3.5 py-1.5 text-[13px] font-bold text-forest">
+                {pick(c)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {economy.length > 0 && (
+        <div>
+          <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Local economy', 'الاقتصاد المحلي')}</h3>
+          <ul className="flex flex-wrap gap-2">
+            {economy.map((e) => (
+              <li key={e.en} className="rounded-full border border-stone-line bg-white px-3.5 py-1.5 text-[13px] text-[#475569]">
+                {pick(e)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {village.culture.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
           {village.culture.map((c) => (

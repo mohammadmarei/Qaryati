@@ -13,14 +13,17 @@ import { RecordStatusBadge, VerificationBadge } from '@/components/ui/Badge'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/Dialog'
 import { SearchBar } from '@/components/ui/Misc'
+import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
+import { can } from '../auth/permissions'
 import { governorateName, matchesVillage } from '../villages/utils'
 
 export function VillagesManagementPage() {
   const { t, pick, formatDate } = useI18n()
   const { villages, users, deleteVillage } = useData()
+  const { user } = useAuth()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const [gov, setGov] = useState('')
@@ -28,6 +31,7 @@ export function VillagesManagementPage() {
   const [verification, setVerification] = useState<VerificationStatus | ''>('')
   const [toDelete, setToDelete] = useState<Village | null>(null)
   const q = params.get('q') ?? ''
+  const canDelete = can.deleteContent(user?.role)
 
   const setQ = (v: string) => {
     const next = new URLSearchParams(params)
@@ -82,9 +86,11 @@ export function VillagesManagementPage() {
           <IconAction label={t(`Edit ${v.name.en}`, `تعديل ${v.name.ar}`)} to={`/dashboard/villages/${v.id}/edit`}>
             <Pencil className="size-4" />
           </IconAction>
-          <IconAction label={t(`Delete ${v.name.en}`, `حذف ${v.name.ar}`)} onClick={() => setToDelete(v)} tone="danger">
-            <Trash2 className="size-4" />
-          </IconAction>
+          {canDelete && (
+            <IconAction label={t(`Delete ${v.name.en}`, `حذف ${v.name.ar}`)} onClick={() => setToDelete(v)} tone="danger">
+              <Trash2 className="size-4" />
+            </IconAction>
+          )}
         </div>
       ),
     },

@@ -16,13 +16,16 @@ import {
   X,
 } from 'lucide-react'
 import { useI18n } from '@/hooks/useI18n'
+import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
+import { can } from '@/features/auth/permissions'
 import { cn } from '@/utils/cn'
 import { Logo } from '../brand/Logo'
 
 export function DashboardSidebar({ open, onClose, onLogout }: { open: boolean; onClose: () => void; onLogout: () => void }) {
   const { t } = useI18n()
   const { submissions } = useData()
+  const { user } = useAuth()
   const pending = submissions.filter((s) => s.status === 'pending').length
 
   const groups = [
@@ -46,8 +49,8 @@ export function DashboardSidebar({ open, onClose, onLogout }: { open: boolean; o
     {
       label: t('Administration', 'الإدارة'),
       items: [
-        { to: '/dashboard/users', label: t('Users', 'المستخدمون'), icon: Users },
-        { to: '/dashboard/audit-logs', label: t('Audit logs', 'سجل النشاط'), icon: ScrollText },
+        ...(can.manageUsers(user?.role) ? [{ to: '/dashboard/users', label: t('Users', 'المستخدمون'), icon: Users }] : []),
+        ...(can.viewAuditLogs(user?.role) ? [{ to: '/dashboard/audit-logs', label: t('Audit logs', 'سجل النشاط'), icon: ScrollText }] : []),
       ],
     },
     {
@@ -78,7 +81,7 @@ export function DashboardSidebar({ open, onClose, onLogout }: { open: boolean; o
         </div>
 
         <nav className="scrollbar-thin relative flex-1 space-y-6 overflow-y-auto px-3 py-5">
-          {groups.map((g) => (
+          {groups.filter((g) => g.items.length > 0).map((g) => (
             <div key={g.label}>
               <p className="px-3 pb-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-gold/80 rtl:tracking-normal rtl:text-xs">{g.label}</p>
               <ul className="space-y-0.5">

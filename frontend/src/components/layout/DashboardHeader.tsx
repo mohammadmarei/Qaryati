@@ -1,21 +1,33 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings, UserCircle } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, LogOut, Menu, Search, Settings, UserCircle } from 'lucide-react'
 import { notifications as seedNotifications } from '@/data/dashboard'
 import { roleLabels } from '@/i18n/labels'
 import { useAuth } from '@/hooks/useAuth'
 import { useI18n } from '@/hooks/useI18n'
 import { cn } from '@/utils/cn'
+import { storage } from '@/utils/storage'
+import { EmptyState } from '../feedback/States'
 import { Avatar, Popover } from '../ui/Misc'
 import { LanguageToggle } from './PublicNavbar'
+
+/** Ids of notifications the user has opened, so read state survives a reload. */
+const READ_KEY = 'qaryati.notifications.read'
 
 export function DashboardHeader({ onMenu, onLogout }: { onMenu: () => void; onLogout: () => void }) {
   const { t, pick, formatRelative } = useI18n()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [items, setItems] = useState(seedNotifications)
+  const [readIds, setReadIds] = useState<string[]>(() => storage.getJSON<string[]>(READ_KEY, []))
+  const items = seedNotifications.map((n) => ({ ...n, read: n.read || readIds.includes(n.id) }))
   const unread = items.filter((n) => !n.read).length
+
+  const markRead = (ids: string[]) => {
+    const next = [...new Set([...readIds, ...ids])]
+    setReadIds(next)
+    storage.setJSON(READ_KEY, next)
+  }
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault()
@@ -64,24 +76,30 @@ export function DashboardHeader({ onMenu, onLogout }: { onMenu: () => void; onLo
               <div>
                 <div className="flex items-center justify-between border-b border-stone-line px-4 py-3">
                   <p className="text-sm font-semibold">{t('Notifications', 'الإشعارات')}</p>
-                  <button type="button" onClick={() => setItems((ns) => ns.map((n) => ({ ...n, read: true })))} className="text-xs font-medium text-olive hover:underline">
-                    {t('Mark all as read', 'تحديد الكل كمقروء')}
-                  </button>
+                  {unread > 0 && (
+                    <button type="button" onClick={() => markRead(items.map((n) => n.id))} className="text-xs font-medium text-olive hover:underline">
+                      {t('Mark all as read', 'تحديد الكل كمقروء')}
+                    </button>
+                  )}
                 </div>
+                {items.length === 0 && <EmptyState icon={<BellOff className="size-6" />} title={t('No notifications yet', 'لا توجد إشعارات بعد')} className="py-8" />}
                 <ul className="max-h-80 overflow-y-auto">
                   {items.map((n) => (
                     <li key={n.id}>
                       <Link
                         to={n.href}
                         onClick={() => {
-                          setItems((ns) => ns.map((x) => (x.id === n.id ? { ...x, read: true } : x)))
+                          markRead([n.id])
                           close()
                         }}
                         className="flex gap-3 px-4 py-3 transition hover:bg-beige/60"
                       >
                         <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-accent')} />
                         <span className="min-w-0">
-                          <span className="block text-sm font-medium text-ink">{pick(n.title)}</span>
+                          <span className={cn('block text-sm text-ink', n.read ? 'font-normal' : 'font-semibold')}>
+                            {pick(n.title)}
+                            {!n.read && <span className="sr-only"> ({t('unread', 'غير مقروء')})</span>}
+                          </span>
                           <span className="block text-xs text-muted">{pick(n.body)}</span>
                           <span className="mt-1 block text-[0.7rem] text-muted/80">{formatRelative(n.at)}</span>
                         </span>

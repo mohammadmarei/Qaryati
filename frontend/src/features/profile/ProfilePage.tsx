@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { CalendarDays, KeyRound, Mail, Save, ShieldCheck } from 'lucide-react'
+import { CalendarDays, CircleDot, Clock, KeyRound, Mail, Save, ShieldCheck } from 'lucide-react'
 import { roleLabels } from '@/i18n/labels'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Field, Input, PasswordInput } from '@/components/forms/Fields'
@@ -17,9 +17,9 @@ import { sleep } from '@/utils/misc'
 import { PasswordStrength, passwordScore } from '../auth/PasswordStrength'
 
 export function ProfilePage() {
-  const { t, pick, formatDate } = useI18n()
+  const { t, pick, formatDate, formatRelative } = useI18n()
   const { user, updateUser: updateSession } = useAuth()
-  const { updateUser, auditLogs } = useData()
+  const { updateUser, auditLogs, users } = useData()
   const toast = useToast()
 
   const infoSchema = z.object({
@@ -63,6 +63,8 @@ export function ProfilePage() {
   }
 
   const myActivity = auditLogs.filter((l) => l.userId === user.id).length
+  // The team record holds status/activity that the session copy may not reflect.
+  const record = users.find((u) => u.id === user.id) ?? user
 
   return (
     <div>
@@ -73,7 +75,7 @@ export function ProfilePage() {
           <div className="relative h-24 bg-forest">
             <div className="absolute inset-0 bg-dots-light" aria-hidden />
           </div>
-          <div className="-mt-12 px-6 pb-6 text-center">
+          <div className="relative -mt-12 px-6 pb-6 text-center">
             <Avatar name={user.name} size="xl" className="mx-auto ring-4" />
             <h2 className="mt-3 text-lg font-semibold text-ink">{user.name}</h2>
             <p className="text-sm text-muted" dir="ltr">
@@ -88,6 +90,21 @@ export function ProfilePage() {
                   <CalendarDays className="size-4" /> {t('Member since', 'عضو منذ')}
                 </dt>
                 <dd className="font-medium">{formatDate(user.createdAt, { year: 'numeric', month: 'long' })}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="flex items-center gap-2 text-muted">
+                  <CircleDot className="size-4" /> {t('Account status', 'حالة الحساب')}
+                </dt>
+                <dd className="flex items-center gap-1.5 font-medium">
+                  <span className={record.active ? 'size-2 rounded-full bg-olive-400' : 'size-2 rounded-full bg-limestone-dark'} aria-hidden />
+                  {record.active ? t('Active', 'فعّال') : t('Inactive', 'غير فعّال')}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="flex items-center gap-2 text-muted">
+                  <Clock className="size-4" /> {t('Last active', 'آخر نشاط')}
+                </dt>
+                <dd className="font-medium">{formatRelative(record.lastActiveAt)}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-2 text-muted">

@@ -51,7 +51,6 @@ export function PublicNavbar() {
     { to: '/villages', label: t('Villages', 'القرى') },
     { to: '/map', label: t('Map', 'الخريطة') },
     { to: '/about', label: t('About', 'عن قريتي') },
-    { to: '/contact', label: t('Contact', 'تواصل معنا') },
   ]
 
   return (

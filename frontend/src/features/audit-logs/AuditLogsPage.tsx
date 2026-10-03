@@ -1,17 +1,20 @@
 import { useMemo, useState } from 'react'
 import { Download, FileClock } from 'lucide-react'
 import type { AuditAction, AuditLog } from '@/types'
-import { auditActionLabels } from '@/i18n/labels'
+import { auditActionLabels, auditEntityLabels } from '@/i18n/labels'
+import { RestrictedState } from '@/components/feedback/States'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { DateInput, Select } from '@/components/forms/Fields'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Avatar, Chip, SearchBar } from '@/components/ui/Misc'
+import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { normalizeSearch } from '@/utils/misc'
+import { can } from '../auth/permissions'
 
 const actionTone: Record<AuditAction, BadgeTone> = {
   create: 'olive',
@@ -27,6 +30,7 @@ const actionTone: Record<AuditAction, BadgeTone> = {
 export function AuditLogsPage() {
   const { t, pick, formatDate } = useI18n()
   const { auditLogs, users } = useData()
+  const { user } = useAuth()
   const toast = useToast()
   const [q, setQ] = useState('')
   const [userId, setUserId] = useState('')
@@ -97,7 +101,7 @@ export function AuditLogsPage() {
           <p className="font-medium text-ink" dir="auto">
             {l.entityLabel}
           </p>
-          <p className="text-xs text-muted capitalize">{l.entityType}</p>
+          <p className="text-xs text-muted">{pick(auditEntityLabels[l.entityType])}</p>
         </div>
       ),
     },
@@ -124,64 +128,74 @@ export function AuditLogsPage() {
     to && { k: 'to', label: `${t('To', 'إلى')} ${to}`, clear: () => setTo('') },
   ].filter(Boolean) as { k: string; label: string; clear: () => void }[]
 
+  const allowed = can.viewAuditLogs(user?.role)
+
   return (
     <div>
       <PageHeader
         title={t('Audit logs', 'سجل النشاط')}
         description={t('A chronological record of every change made in the workspace.', 'سجل زمني لكل تغيير يحدث في مساحة العمل.')}
         actions={
-          <Button variant="outline" icon={<Download className="size-4" />} onClick={exportCsv} disabled={rows.length === 0}>
-            {t('Export CSV', 'تصدير CSV')}
-          </Button>
+          allowed && (
+            <Button variant="outline" icon={<Download className="size-4" />} onClick={exportCsv} disabled={rows.length === 0}>
+              {t('Export CSV', 'تصدير CSV')}
+            </Button>
+          )
         }
       />
-      <div className="card overflow-hidden">
-        <div className="grid gap-3 border-b border-stone-line p-4 md:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_0.9fr_0.9fr]">
-          <SearchBar value={q} onChange={setQ} placeholder={t('Search entity or details…', 'ابحث في العنصر أو التفاصيل…')} />
-          <Select value={userId} onChange={(e) => setUserId(e.target.value)} aria-label={t('Filter by user', 'التصفية حسب المستخدم')} className="h-10">
-            <option value="">{t('All users', 'جميع المستخدمين')}</option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </Select>
-          <Select value={action} onChange={(e) => setAction(e.target.value as AuditAction | '')} aria-label={t('Filter by action', 'التصفية حسب الإجراء')} className="h-10">
-            <option value="">{t('All actions', 'جميع الإجراءات')}</option>
-            {(Object.keys(auditActionLabels) as AuditAction[]).map((a) => (
-              <option key={a} value={a}>
-                {pick(auditActionLabels[a])}
-              </option>
-            ))}
-          </Select>
-          <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('From date', 'من تاريخ')} className="h-10" max={to || undefined} />
-          <DateInput value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('To date', 'إلى تاريخ')} className="h-10" min={from || undefined} />
-        </div>
-        {active.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-stone-line px-4 py-3">
-            {active.map((a) => (
-              <Chip key={a.k} onRemove={a.clear}>
-                {a.label}
-              </Chip>
-            ))}
+      {!allowed ? (
+        <RestrictedState />
+      ) : (
+        <>
+          <div className="card overflow-hidden">
+            <div className="grid gap-3 border-b border-stone-line p-4 md:grid-cols-2 xl:grid-cols-[1.3fr_1fr_1fr_0.9fr_0.9fr]">
+              <SearchBar value={q} onChange={setQ} placeholder={t('Search entity or details…', 'ابحث في العنصر أو التفاصيل…')} />
+              <Select value={userId} onChange={(e) => setUserId(e.target.value)} aria-label={t('Filter by user', 'التصفية حسب المستخدم')} className="h-10">
+                <option value="">{t('All users', 'جميع المستخدمين')}</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </Select>
+              <Select value={action} onChange={(e) => setAction(e.target.value as AuditAction | '')} aria-label={t('Filter by action', 'التصفية حسب الإجراء')} className="h-10">
+                <option value="">{t('All actions', 'جميع الإجراءات')}</option>
+                {(Object.keys(auditActionLabels) as AuditAction[]).map((a) => (
+                  <option key={a} value={a}>
+                    {pick(auditActionLabels[a])}
+                  </option>
+                ))}
+              </Select>
+              <DateInput value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('From date', 'من تاريخ')} className="h-10" max={to || undefined} />
+              <DateInput value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('To date', 'إلى تاريخ')} className="h-10" min={from || undefined} />
+            </div>
+            {active.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-stone-line px-4 py-3">
+                {active.map((a) => (
+                  <Chip key={a.k} onRemove={a.clear}>
+                    {a.label}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            <DataTable
+              caption={t('Audit log', 'سجل النشاط')}
+              rows={rows}
+              columns={columns}
+              rowKey={(l) => l.id}
+              pageSize={12}
+              initialSort={{ key: 'at', dir: 'desc' }}
+              resetPageKey={`${q}|${userId}|${action}|${from}|${to}`}
+              emptyTitle={t('No activity in this range', 'لا يوجد نشاط في هذا النطاق')}
+              emptyDescription={t('Widen the date range or clear a filter.', 'وسّع نطاق التاريخ أو أزل أحد عوامل التصفية.')}
+            />
           </div>
-        )}
-        <DataTable
-          caption={t('Audit log', 'سجل النشاط')}
-          rows={rows}
-          columns={columns}
-          rowKey={(l) => l.id}
-          pageSize={12}
-          initialSort={{ key: 'at', dir: 'desc' }}
-          resetPageKey={`${q}|${userId}|${action}|${from}|${to}`}
-          emptyTitle={t('No activity in this range', 'لا يوجد نشاط في هذا النطاق')}
-          emptyDescription={t('Widen the date range or clear a filter.', 'وسّع نطاق التاريخ أو أزل أحد عوامل التصفية.')}
-        />
-      </div>
-      <p className="mt-4 flex items-center gap-2 text-xs text-muted">
-        <FileClock className="size-3.5" />
-        {t('Entries are mock records plus actions you perform in this browser.', 'السجلات بيانات تجريبية إضافةً إلى الإجراءات التي تنفّذها في هذا المتصفح.')}
-      </p>
+          <p className="mt-4 flex items-center gap-2 text-xs text-muted">
+            <FileClock className="size-3.5" />
+            {t('Entries are mock records plus actions you perform in this browser.', 'السجلات بيانات تجريبية إضافةً إلى الإجراءات التي تنفّذها في هذا المتصفح.')}
+          </p>
+        </>
+      )}
     </div>
   )
 }

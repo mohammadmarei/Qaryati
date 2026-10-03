@@ -22,8 +22,8 @@ export function PublicFooter() {
       links: [
         { to: '/about', label: t('Our vision', 'رؤيتنا') },
         { to: '/about#method', label: t('Documentation method', 'منهجية التوثيق') },
+        { to: '/about#team', label: t('Project team', 'فريق المشروع') },
         { to: '/register', label: t('Contribute', 'ساهم معنا') },
-        { to: '/contact', label: t('Contact us', 'تواصل معنا') },
       ],
     },
     {

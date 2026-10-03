@@ -147,9 +147,16 @@ export function PopulationPage() {
       header: t('Source', 'المصدر'),
       sortValue: (r) => sourceTitle(r.sourceId),
       cell: (r) => (
-        <span className="line-clamp-2 max-w-md text-muted" dir="auto">
-          {sourceTitle(r.sourceId)}
-        </span>
+        <div className="max-w-md">
+          <span className="line-clamp-2 text-muted" dir="auto">
+            {sourceTitle(r.sourceId)}
+          </span>
+          {r.note && (
+            <p className="mt-1 line-clamp-2 text-xs text-ink/70" dir="auto" title={r.note}>
+              <span className="font-medium">{t('Note', 'ملاحظة')}:</span> {r.note}
+            </p>
+          )}
+        </div>
       ),
     },
     {
@@ -229,7 +236,8 @@ export function PopulationPage() {
             rowKey={(r) => r.id}
             pageSize={8}
             resetPageKey={villageId}
-            emptyTitle={t('No records for this village', 'لا توجد سجلات لهذه القرية')}
+            emptyTitle={village ? t('No records for this village', 'لا توجد سجلات لهذه القرية') : t('Select a village', 'اختر قرية')}
+            emptyDescription={village ? t('Add census counts, surveys or estimates — each with a source.', 'أضف أرقام التعداد أو المسوح أو التقديرات — مع مصدر لكل منها.') : undefined}
             emptyAction={
               <Button variant="outline" icon={<Plus className="size-4" />} onClick={() => setDialog({ open: true, record: null })}>
                 {t('Add the first record', 'أضف أول سجل')}

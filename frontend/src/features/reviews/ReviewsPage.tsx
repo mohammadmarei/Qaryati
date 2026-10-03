@@ -9,13 +9,15 @@ import { EmptyState } from '@/components/feedback/States'
 import { Field, Textarea } from '@/components/forms/Fields'
 import { Badge, ReviewStatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Dialog } from '@/components/ui/Dialog'
+import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
 import { Avatar } from '@/components/ui/Misc'
 import { Tabs } from '@/components/ui/Tabs'
+import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/utils/cn'
+import { can } from '../auth/permissions'
 
 type TabKey = ReviewStatus | 'all'
 
@@ -86,10 +88,14 @@ function DecisionDialog({ submission, action, onClose }: { submission: Submissio
 export function ReviewsPage() {
   const { t, pick, formatDate, formatRelative } = useI18n()
   const { submissions, villages, users, reviewSubmission } = useData()
+  const { user } = useAuth()
   const toast = useToast()
   const [tab, setTab] = useState<TabKey>('pending')
   const [viewing, setViewing] = useState<string | null>(null)
   const [decision, setDecision] = useState<{ id: string; action: 'rejected' | 'changes-requested' } | null>(null)
+  const [toApprove, setToApprove] = useState<Submission | null>(null)
+  const canReview = can.reviewSubmissions(user?.role)
+  const isOpen = (s: Submission) => canReview && (s.status === 'pending' || s.status === 'changes-requested')
 
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? '—'
   const village = (id: string) => villages.find((v) => v.id === id)
@@ -155,9 +161,9 @@ export function ReviewsPage() {
                       <Button variant="ghost" size="sm" icon={<Eye className="size-4" />} onClick={() => setViewing(s.id)}>
                         {t('Details', 'التفاصيل')}
                       </Button>
-                      {(s.status === 'pending' || s.status === 'changes-requested') && (
+                      {isOpen(s) && (
                         <>
-                          <Button size="sm" icon={<Check className="size-4" />} onClick={() => approve(s)}>
+                          <Button size="sm" icon={<Check className="size-4" />} onClick={() => setToApprove(s)}>
                             {t('Approve', 'قبول')}
                           </Button>
                           <Button size="sm" variant="outline" className="text-accent-dark" icon={<X className="size-4" />} onClick={() => setDecision({ id: s.id, action: 'rejected' })}>
@@ -173,26 +179,51 @@ export function ReviewsPage() {
           )}
         </section>
 
-        <aside className="card h-fit p-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <History className="size-4 text-accent-dark" /> {t('Review history', 'سجل المراجعة')}
-          </h2>
-          <ol className="mt-4 space-y-4">
-            {recentDecisions.map((h, i) => (
-              <li key={`${h.sub.id}-${i}`} className="relative flex gap-3">
-                <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', h.action === 'approved' ? 'bg-olive' : h.action === 'rejected' ? 'bg-danger' : 'bg-accent')} />
-                <div className="min-w-0 text-sm">
-                  <p className="text-ink">
-                    <span className="font-medium">{userName(h.by)}</span> · {pick(reviewStatusLabels[h.action as ReviewStatus])}
-                  </p>
-                  <button type="button" onClick={() => setViewing(h.sub.id)} className="text-start text-xs text-olive hover:text-accent-dark">
-                    {village(h.sub.villageId) ? pick(village(h.sub.villageId)!.name) : h.sub.villageId} — {pick(h.sub.summary)}
-                  </button>
-                  <p className="text-xs text-muted/80">{formatRelative(h.at)}</p>
-                </div>
+        <aside className="h-fit space-y-6">
+          <section className="card p-5" aria-labelledby="workflow-h">
+            <h2 id="workflow-h" className="text-sm font-semibold text-ink">
+              {t('How review works', 'كيف تتم المراجعة')}
+            </h2>
+            <ul className="mt-3 space-y-2.5 text-xs text-muted">
+              <li className="flex flex-wrap items-center gap-1.5">
+                <ReviewStatusBadge status="approved" />
+                <ArrowRight className="size-3 rtl:rotate-180" aria-hidden />
+                {t('village is published and verified', 'تُنشر القرية وتُوثَّق')}
               </li>
-            ))}
-          </ol>
+              <li className="flex flex-wrap items-center gap-1.5">
+                <ReviewStatusBadge status="changes-requested" />
+                <ArrowRight className="size-3 rtl:rotate-180" aria-hidden />
+                {t('returned to the contributor', 'تُعاد إلى المساهم')}
+              </li>
+              <li className="flex flex-wrap items-center gap-1.5">
+                <ReviewStatusBadge status="rejected" />
+                <ArrowRight className="size-3 rtl:rotate-180" aria-hidden />
+                {t('closed without changes', 'تُغلق دون تغييرات')}
+              </li>
+            </ul>
+          </section>
+          <section className="card p-5">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <History className="size-4 text-accent-dark" /> {t('Review history', 'سجل المراجعة')}
+            </h2>
+            {recentDecisions.length === 0 && <p className="mt-4 text-sm text-muted">{t('No review decisions yet.', 'لا توجد قرارات مراجعة بعد.')}</p>}
+            <ol className="mt-4 space-y-4">
+              {recentDecisions.map((h, i) => (
+                <li key={`${h.sub.id}-${i}`} className="relative flex gap-3">
+                  <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', h.action === 'approved' ? 'bg-olive' : h.action === 'rejected' ? 'bg-danger' : 'bg-accent')} />
+                  <div className="min-w-0 text-sm">
+                    <p className="text-ink">
+                      <span className="font-medium">{userName(h.by)}</span> · {pick(reviewStatusLabels[h.action as ReviewStatus])}
+                    </p>
+                    <button type="button" onClick={() => setViewing(h.sub.id)} className="text-start text-xs text-olive hover:text-accent-dark">
+                      {village(h.sub.villageId) ? pick(village(h.sub.villageId)!.name) : h.sub.villageId} — {pick(h.sub.summary)}
+                    </button>
+                    <p className="text-xs text-muted/80">{formatRelative(h.at)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
         </aside>
       </div>
 
@@ -204,7 +235,7 @@ export function ReviewsPage() {
         title={current ? `${village(current.villageId)?.name.ar ?? ''} · ${village(current.villageId)?.name.en ?? current.villageId}` : ''}
         description={current ? `${pick(submissionKindLabels[current.kind])} — ${pick(current.summary)}` : undefined}
         footer={
-          current && (current.status === 'pending' || current.status === 'changes-requested') ? (
+          current && isOpen(current) ? (
             <>
               <Button
                 variant="outline"
@@ -230,7 +261,7 @@ export function ReviewsPage() {
               <Button
                 icon={<Check className="size-4" />}
                 onClick={() => {
-                  approve(current)
+                  setToApprove(current)
                   setViewing(null)
                 }}
               >
@@ -257,14 +288,24 @@ export function ReviewsPage() {
                 {current.changes.map((c, i) => (
                   <li key={i} className="rounded-xl border border-stone-line bg-white p-3 text-sm">
                     <p className="font-mono text-xs text-accent-dark">{c.field}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2" dir="auto">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       {c.before && (
                         <>
-                          <span className="rounded-md bg-[#fbeceb] px-2 py-0.5 text-danger line-through">{c.before}</span>
-                          <ArrowRight className="size-3.5 text-muted rtl:rotate-180" aria-hidden />
+                          <span className="flex flex-col gap-0.5">
+                            <span className="text-[0.68rem] text-muted">{t('Previous value', 'القيمة السابقة')}</span>
+                            <span className="rounded-md bg-[#fbeceb] px-2 py-0.5 text-danger line-through" dir="auto">
+                              {c.before}
+                            </span>
+                          </span>
+                          <ArrowRight className="mt-4 size-3.5 text-muted rtl:rotate-180" aria-hidden />
                         </>
                       )}
-                      <span className="rounded-md bg-olive-50 px-2 py-0.5 text-olive">{c.after}</span>
+                      <span className="flex flex-col gap-0.5">
+                        <span className="text-[0.68rem] text-muted">{c.before ? t('New value', 'القيمة الجديدة') : t('Proposed value', 'القيمة المقترحة')}</span>
+                        <span className="rounded-md bg-olive-50 px-2 py-0.5 text-olive" dir="auto">
+                          {c.after}
+                        </span>
+                      </span>
                     </div>
                   </li>
                 ))}
@@ -290,6 +331,22 @@ export function ReviewsPage() {
       </Dialog>
 
       <DecisionDialog submission={decisionSub} action={decision?.action ?? null} onClose={() => setDecision(null)} />
+      <ConfirmDialog
+        open={!!toApprove}
+        onClose={() => setToApprove(null)}
+        tone="primary"
+        title={t('Approve this submission?', 'قبول هذه المساهمة؟')}
+        description={
+          toApprove
+            ? t(
+                `${village(toApprove.villageId)?.name.en ?? toApprove.villageId} will be marked as verified and published on the public site.`,
+                `ستُعلَّم ${village(toApprove.villageId)?.name.ar ?? toApprove.villageId} كقرية موثّقة وتُنشر على الموقع العام.`,
+              )
+            : undefined
+        }
+        confirmLabel={t('Approve & publish', 'قبول ونشر')}
+        onConfirm={() => toApprove && approve(toApprove)}
+      />
     </div>
   )
 }

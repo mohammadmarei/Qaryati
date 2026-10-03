@@ -158,7 +158,7 @@ export function VillageDetailsPage() {
         <article className="min-w-0 space-y-12">
           <ArticleSection id="overview" eyebrow={t('Overview', 'نظرة عامة')} title={t(`${village.name.en} at a glance`, `${village.name.ar} في سطور`)}>
             <p className="text-lg leading-loose font-semibold text-forest">{pick(village.summary)}</p>
-            <p className="mt-3 text-[16px] leading-loose text-[#475569]">{pick(village.description)}</p>
+            {pick(village.description) && <p className="mt-3 text-[16px] leading-loose text-[#475569]">{pick(village.description)}</p>}
             <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4">
               {facts.map((f) => (
                 <div key={f.k} className="rounded-xl border border-stone-line bg-white p-4">
@@ -201,7 +201,7 @@ export function VillageDetailsPage() {
           </ArticleSection>
 
           <ArticleSection id="history" eyebrow={t('Through time', 'عبر الزمن')} title={t('Historical background', 'خلفية تاريخية')}>
-            <p className="leading-loose text-[#475569]">{pick(village.history.overview)}</p>
+            {pick(village.history.overview) && <p className="leading-loose text-[#475569]">{pick(village.history.overview)}</p>}
             {(village.history.nameOrigin.ar || village.history.nameOrigin.en) && (
               <blockquote className="mt-5 rounded-xl border-s-4 border-gold bg-gold-50 px-5 py-4 text-[15px] text-forest">
                 <b className="mb-1 block text-xs text-[#8a6d33]">{t('Origin of the name', 'أصل التسمية')}</b>
@@ -285,8 +285,8 @@ export function VillageDetailsPage() {
                   {t('Edit profile', 'تعديل الملف')}
                 </ButtonLink>
               ) : (
-                <ButtonLink to="/contact" variant="secondary" className="w-full">
-                  {t('Suggest an edit', 'اقترح تعديلاً')}
+                <ButtonLink to="/login" state={{ from: `/dashboard/villages/${village.id}/edit` }} variant="secondary" icon={<Pencil className="size-4" />} className="w-full">
+                  {t('Sign in to suggest an edit', 'سجّل الدخول لاقتراح تعديل')}
                 </ButtonLink>
               )}
             </div>

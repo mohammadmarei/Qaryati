@@ -16,7 +16,6 @@ const VillagesExplorerPage = page(() => import('@/features/villages/VillagesExpl
 const VillageDetailsPage = page(() => import('@/features/villages/VillageDetailsPage'), 'VillageDetailsPage')
 const MapPage = page(() => import('@/features/map/MapPage'), 'MapPage')
 const AboutPage = page(() => import('@/features/about/AboutPage'), 'AboutPage')
-const ContactPage = page(() => import('@/features/contact/ContactPage'), 'ContactPage')
 
 const LoginPage = page(() => import('@/features/auth/LoginPage'), 'LoginPage')
 const RegisterPage = page(() => import('@/features/auth/RegisterPage'), 'RegisterPage')
@@ -48,7 +47,6 @@ export const router = createBrowserRouter([
           { path: '/villages/:id', element: <VillageDetailsPage /> },
           { path: '/map', element: <MapPage /> },
           { path: '/about', element: <AboutPage /> },
-          { path: '/contact', element: <ContactPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
