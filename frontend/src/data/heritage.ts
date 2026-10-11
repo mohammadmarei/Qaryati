@@ -20,7 +20,8 @@ export const heritageEntries: HeritageEntry[] = villages.flatMap((v) => {
       section: 'names' as const,
       villageId: v.id,
       title: n.name,
-      body: n.period,
+      body: { ar: '', en: '' },
+      period: n.period,
       updatedAt: v.updatedAt,
     })),
     ...v.heritage.map((h) => ({

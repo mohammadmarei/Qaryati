@@ -59,7 +59,8 @@ export interface DataApi extends DataState {
 // eslint-disable-next-line react-refresh/only-export-components
 export const DataContext = createContext<DataApi | null>(null)
 
-const STORE_KEY = 'qaryati.demo-data.v1'
+// v2: historical-name periods became a single date and nearby places are picked from a list.
+const STORE_KEY = 'qaryati.demo-data.v2'
 
 const seed = (): DataState => ({
   villages: seedVillages,
