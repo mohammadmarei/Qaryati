@@ -44,7 +44,8 @@ export interface ArtDirection {
 
 export interface HistoricalName {
   name: Bilingual
-  period: Bilingual
+  /** The date the name first appeared, e.g. "1596" or "27 BCE". */
+  period: string
 }
 
 export interface HistoricalEvent {
@@ -221,5 +222,7 @@ export interface HeritageEntry {
   title: Bilingual
   body: Bilingual
   category?: string
+  /** Date or period the entry refers to (historical background and names). */
+  period?: string
   updatedAt: string
 }

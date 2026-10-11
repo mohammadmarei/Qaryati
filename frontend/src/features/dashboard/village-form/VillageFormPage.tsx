@@ -39,7 +39,7 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const schema = useMemo(() => buildVillageSchema(t), [t])
   const methods = useForm<VillageFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: existing ? valuesFromVillage(existing, population) : emptyValues(),
+    defaultValues: existing ? valuesFromVillage(existing, population, villages) : emptyValues(),
     mode: 'onTouched',
   })
   const {

@@ -25,7 +25,7 @@ export function useFieldError() {
   }
 }
 
-export function TextField({ name, label, required, hint, dir, placeholder, type = 'text', inputMode }: { name: Path; label: ReactNode; required?: boolean; hint?: ReactNode; dir?: 'rtl' | 'ltr'; placeholder?: string; type?: string; inputMode?: 'numeric' | 'decimal' }) {
+export function TextField({ name, label, required, hint, dir, placeholder, type = 'text', inputMode }: { name: Path; label: ReactNode; required?: boolean; hint?: ReactNode; dir?: 'rtl' | 'ltr' | 'auto'; placeholder?: string; type?: string; inputMode?: 'numeric' | 'decimal' }) {
   const { register } = useFormContext<VillageFormValues>()
   const err = useFieldError()(name)
   return (

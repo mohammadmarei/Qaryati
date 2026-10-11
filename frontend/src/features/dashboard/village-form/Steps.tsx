@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useParams } from 'react-router'
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Check, MapPin, Trash2 } from 'lucide-react'
 import type { SceneKind } from '@/types'
 import { governorates, governorateById } from '@/data/governorates'
+import { buildPlaceOptions, type PlaceOption } from '@/data/places'
 import { facilityKindLabels, heritageKindLabels, populationKindLabels, recordStatusLabels, sourceTypeLabels } from '@/i18n/labels'
 import { VillageArt } from '@/components/brand/VillageArt'
 import { Checkbox, Field, Select } from '@/components/forms/Fields'
@@ -98,19 +100,32 @@ export function NamesStep() {
   const { t } = useI18n()
   const { control } = useFormContext<VillageFormValues>()
   const { fields, append, remove } = useFieldArray({ control, name: 'historicalNames' })
+  const spellings = useFieldArray({ control, name: 'altSpellings' })
   return (
     <div className="space-y-6">
       <StepIntro title={t('Alternative & historical names', 'الأسماء البديلة والتاريخية')} description={t('Spellings and earlier names help people find a village however they know it.', 'تساعد طرق الكتابة والأسماء السابقة الناس على إيجاد القرية بالاسم الذي يعرفونه.')} />
-      <TextField name="altSpellings" label={t('Alternative spellings', 'طرق كتابة أخرى')} dir="ltr" placeholder="Bittir, Batir" hint={t('Separate with commas.', 'افصل بينها بفواصل.')} />
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-ink">{t('Alternative spellings', 'طرق كتابة أخرى')}</p>
+        {spellings.fields.map((f, i) => (
+          <RepeatItem key={f.id} index={i} title={t('Alternative spelling', 'طريقة كتابة أخرى')} onRemove={() => spellings.remove(i)}>
+            <div className="max-w-md">
+              <TextField name={`altSpellings.${i}.value`} label={t('Spelling', 'طريقة الكتابة')} required dir="ltr" placeholder={i === 0 ? 'Bittir' : undefined} />
+            </div>
+          </RepeatItem>
+        ))}
+        <AddButton onClick={() => spellings.append({ value: '' })}>{t('Add alternative spelling', 'إضافة طريقة كتابة أخرى')}</AddButton>
+      </div>
       <div className="space-y-3">
         <p className="text-sm font-medium text-ink">{t('Historical names', 'الأسماء التاريخية')}</p>
         {fields.map((f, i) => (
           <RepeatItem key={f.id} index={i} title={t('Historical name', 'اسم تاريخي')} onRemove={() => remove(i)}>
             <BilingualField label={t('Name', 'الاسم')} ar={`historicalNames.${i}.nameAr`} en={`historicalNames.${i}.nameEn`} required />
-            <BilingualField label={t('Period', 'الحقبة')} ar={`historicalNames.${i}.periodAr`} en={`historicalNames.${i}.periodEn`} />
+            <div className="max-w-xs">
+              <TextField name={`historicalNames.${i}.period`} label={t('Period', 'الحقبة')} dir="auto" placeholder="1596" hint={t('The date the name first appeared.', 'تاريخ أول ظهور لهذا الاسم.')} />
+            </div>
           </RepeatItem>
         ))}
-        <AddButton onClick={() => append({ nameAr: '', nameEn: '', periodAr: '', periodEn: '' })}>{t('Add historical name', 'إضافة اسم تاريخي')}</AddButton>
+        <AddButton onClick={() => append({ nameAr: '', nameEn: '', period: '' })}>{t('Add historical name', 'إضافة اسم تاريخي')}</AddButton>
       </div>
     </div>
   )
@@ -153,12 +168,73 @@ export function AdminStep() {
   )
 }
 
-export function GeoStep() {
+/** Select for one nearby place; fills the stored name/link from the chosen option. */
+function NearbyPlaceSelect({ index, options }: { index: number; options: PlaceOption[] }) {
   const { t } = useI18n()
-  const { control, setValue } = useFormContext<VillageFormValues>()
+  const { register, setValue } = useFormContext<VillageFormValues>()
+  const nearby = useWatch<VillageFormValues, 'nearby'>({ name: 'nearby' })
+  const err = useFieldError()(`nearby.${index}.placeId`)
+  const usedElsewhere = new Set(nearby.filter((_, j) => j !== index).map((n) => n.placeId))
+  const label = (o: PlaceOption) => `${o.name.ar} — ${o.name.en}`
+  const groups: { key: string; label: string; items: PlaceOption[] }[] = [
+    { key: 'village', label: t('Villages', 'القرى'), items: options.filter((o) => o.kind === 'village') },
+    { key: 'city', label: t('Cities', 'المدن'), items: options.filter((o) => o.kind === 'city') },
+  ]
+  return (
+    <Field label={t('Village or city', 'القرية أو المدينة')} required error={err}>
+      {(id, d) => (
+        <Select
+          id={id}
+          aria-describedby={d}
+          invalid={!!err}
+          {...register(`nearby.${index}.placeId`, {
+            onChange: (e: { target: { value: string } }) => {
+              const o = options.find((x) => x.id === e.target.value)
+              setValue(`nearby.${index}.nameAr`, o?.name.ar ?? '')
+              setValue(`nearby.${index}.nameEn`, o?.name.en ?? '')
+              setValue(`nearby.${index}.villageId`, o?.villageId ?? '')
+            },
+          })}
+        >
+          <option value="">{t('Select a village or city…', 'اختر قرية أو مدينة…')}</option>
+          {groups.map(
+            (g) =>
+              g.items.length > 0 && (
+                <optgroup key={g.key} label={g.label}>
+                  {g.items.map((o) => (
+                    <option key={o.id} value={o.id} disabled={usedElsewhere.has(o.id)}>
+                      {label(o)}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+          )}
+        </Select>
+      )}
+    </Field>
+  )
+}
+
+export function GeoStep() {
+  const { t, lang } = useI18n()
+  const { id: currentId } = useParams()
+  const { control, setValue, getValues } = useFormContext<VillageFormValues>()
   const { fields, append, remove } = useFieldArray({ control, name: 'nearby' })
+  const { villages } = useData()
   const gov = useWatch<VillageFormValues, 'governorateId'>({ name: 'governorateId' })
   const center = governorateById(gov)?.center
+
+  // Ready-made list of villages and cities. Places saved earlier that are not
+  // in the list (e.g. a landmark) are kept as extra options so nothing is lost.
+  const options = useMemo(() => {
+    const base = buildPlaceOptions(villages.filter((v) => v.id !== currentId))
+    const known = new Set(base.map((o) => o.id))
+    const extra: PlaceOption[] = getValues('nearby')
+      .filter((n) => n.placeId && !known.has(n.placeId))
+      .map((n) => ({ id: n.placeId, kind: 'village', name: { ar: n.nameAr, en: n.nameEn }, villageId: n.villageId || undefined }))
+    const collator = new Intl.Collator(lang)
+    return [...base, ...extra].sort((a, b) => collator.compare(a.name[lang], b.name[lang]))
+  }, [villages, currentId, getValues, lang])
   return (
     <div className="space-y-6">
       <StepIntro title={t('Geographic information', 'المعلومات الجغرافية')} description={t('Coordinates in decimal degrees (WGS84), elevation and neighbouring places.', 'الإحداثيات بالدرجات العشرية (WGS84) والارتفاع والأماكن المجاورة.')} />
@@ -184,13 +260,13 @@ export function GeoStep() {
         <p className="text-sm font-medium text-ink">{t('Nearby villages & cities', 'قرى ومدن مجاورة')}</p>
         {fields.map((f, i) => (
           <RepeatItem key={f.id} index={i} title={t('Nearby place', 'مكان مجاور')} onRemove={() => remove(i)}>
-            <BilingualField label={t('Name', 'الاسم')} ar={`nearby.${i}.nameAr`} en={`nearby.${i}.nameEn`} required />
-            <div className="max-w-xs">
-              <TextField name={`nearby.${i}.distanceKm`} label={t('Distance (km)', 'المسافة (كم)')} dir="ltr" inputMode="decimal" />
+            <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+              <NearbyPlaceSelect index={i} options={options} />
+              <TextField name={`nearby.${i}.distanceKm`} label={t('Distance (km)', 'المسافة (كم)')} required dir="ltr" inputMode="decimal" placeholder="3.5" />
             </div>
           </RepeatItem>
         ))}
-        <AddButton onClick={() => append({ nameAr: '', nameEn: '', distanceKm: '' })}>{t('Add nearby place', 'إضافة مكان مجاور')}</AddButton>
+        <AddButton onClick={() => append({ placeId: '', nameAr: '', nameEn: '', villageId: '', distanceKm: '' })}>{t('Add nearby place', 'إضافة مكان مجاور')}</AddButton>
       </div>
     </div>
   )

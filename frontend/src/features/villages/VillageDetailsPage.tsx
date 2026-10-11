@@ -212,7 +212,13 @@ export function VillageDetailsPage() {
               <ul className="mt-5 flex flex-wrap gap-2">
                 {village.historicalNames.map((h) => (
                   <li key={h.name.en} className="rounded-lg border border-stone-line bg-white px-3 py-2 text-sm">
-                    <b className="text-forest">{pick(h.name)}</b> <span className="text-xs text-muted">· {pick(h.period)}</span>
+                    <b className="text-forest">{pick(h.name)}</b>
+                    {h.period && (
+                      <span className="text-xs text-muted">
+                        {' '}
+                        · <bdi>{h.period}</bdi>
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

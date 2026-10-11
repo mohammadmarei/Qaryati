@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { FacilityKind, HeritageKind, PopulationKind, PopulationRecord, RecordStatus, SceneKind, Village } from '@/types'
+import { placeIdOf } from '@/data/places'
 import { slugify, uid } from '@/utils/misc'
 
 type T = (en: string, ar: string) => string
@@ -35,13 +36,13 @@ export function buildVillageSchema(t: T) {
     palette: z.number().int().min(0).max(5),
     featured: z.boolean(),
     // 2. Names
-    altSpellings: z.string(),
+    altSpellings: z.array(z.object({ value: req('Spelling required', 'طريقة الكتابة مطلوبة') })),
     historicalNames: z.array(
       z.object({
         nameAr: req('Name required', 'الاسم مطلوب'),
         nameEn: req('Name required', 'الاسم مطلوب'),
-        periodAr: z.string(),
-        periodEn: z.string(),
+        /** Date the name first appeared. */
+        period: z.string().trim(),
       }),
     ),
     // 3. Administrative location
@@ -54,7 +55,16 @@ export function buildVillageSchema(t: T) {
     lng: decimalInRange(t, 34.2, 35.7, { en: 'Longitude', ar: 'خط الطول' }),
     elevation: intString(t, { min: -430, max: 1100 }),
     area: intString(t, { min: 0 }),
-    nearby: z.array(z.object({ nameAr: req('Name required', 'الاسم مطلوب'), nameEn: req('Name required', 'الاسم مطلوب'), distanceKm: decimalInRange(t, 0, 200, { en: 'Distance', ar: 'المسافة' }) })),
+    nearby: z.array(
+      z.object({
+        /** Key of the chosen place in the picker list (see `data/places`). */
+        placeId: req('Select a place', 'اختر مكانًا'),
+        nameAr: z.string(),
+        nameEn: z.string(),
+        villageId: z.string(),
+        distanceKm: decimalInRange(t, 0, 200, { en: 'Distance', ar: 'المسافة' }),
+      }),
+    ),
     // 5. Population
     population: z.array(
       z.object({
@@ -122,7 +132,7 @@ export const emptyValues = (): VillageFormValues => ({
   scene: 'terraces',
   palette: 0,
   featured: false,
-  altSpellings: '',
+  altSpellings: [],
   historicalNames: [],
   governorateId: '',
   adminAreaAr: '',
@@ -156,7 +166,9 @@ const splitList = (s: string, sep = /[,،]/) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
-export function valuesFromVillage(v: Village, records: PopulationRecord[]): VillageFormValues {
+export function valuesFromVillage(v: Village, records: PopulationRecord[], villages: Village[] = []): VillageFormValues {
+  /** Older entries may name a profiled village without linking it; link them by English name. */
+  const linkedId = (en: string) => villages.find((x) => x.name.en.toLowerCase() === en.toLowerCase())?.id
   return {
     nameAr: v.name.ar,
     nameEn: v.name.en,
@@ -167,8 +179,8 @@ export function valuesFromVillage(v: Village, records: PopulationRecord[]): Vill
     scene: v.art.scene,
     palette: v.art.palette,
     featured: Boolean(v.featured),
-    altSpellings: v.altSpellings.join(', '),
-    historicalNames: v.historicalNames.map((h) => ({ nameAr: h.name.ar, nameEn: h.name.en, periodAr: h.period.ar, periodEn: h.period.en })),
+    altSpellings: v.altSpellings.map((value) => ({ value })),
+    historicalNames: v.historicalNames.map((h) => ({ nameAr: h.name.ar, nameEn: h.name.en, period: h.period })),
     governorateId: v.governorateId,
     adminAreaAr: v.adminArea.ar,
     adminAreaEn: v.adminArea.en,
@@ -177,7 +189,10 @@ export function valuesFromVillage(v: Village, records: PopulationRecord[]): Vill
     lng: String(v.coordinates.lng),
     elevation: v.elevationM !== undefined ? String(v.elevationM) : '',
     area: v.areaDunums !== undefined ? String(v.areaDunums) : '',
-    nearby: v.nearby.map((n) => ({ nameAr: n.name.ar, nameEn: n.name.en, distanceKm: String(n.distanceKm) })),
+    nearby: v.nearby.map((n) => {
+      const villageId = n.villageId ?? linkedId(n.name.en) ?? ''
+      return { placeId: placeIdOf({ name: n.name, villageId }), nameAr: n.name.ar, nameEn: n.name.en, villageId, distanceKm: String(n.distanceKm) }
+    }),
     population: records
       .filter((r) => r.villageId === v.id)
       .sort((a, b) => a.year - b.year)
@@ -217,8 +232,8 @@ export function villageFromValues(values: VillageFormValues, existing: Village |
   const village: Village = {
     id,
     name: { ar: values.nameAr, en: values.nameEn },
-    altSpellings: splitList(values.altSpellings, /,/),
-    historicalNames: values.historicalNames.map((h) => ({ name: { ar: h.nameAr, en: h.nameEn }, period: { ar: h.periodAr, en: h.periodEn } })),
+    altSpellings: values.altSpellings.map((s) => s.value.trim()).filter(Boolean),
+    historicalNames: values.historicalNames.map((h) => ({ name: { ar: h.nameAr, en: h.nameEn }, period: h.period.trim() })),
     governorateId: values.governorateId,
     adminArea: { ar: values.adminAreaAr, en: values.adminAreaEn },
     summary: { ar: values.summaryAr, en: values.summaryEn },
@@ -226,7 +241,7 @@ export function villageFromValues(values: VillageFormValues, existing: Village |
     coordinates: { lat: Number(values.lat), lng: Number(values.lng) },
     elevationM: values.elevation ? Number(values.elevation) : undefined,
     areaDunums: values.area ? Number(values.area) : undefined,
-    nearby: values.nearby.map((n) => ({ name: { ar: n.nameAr, en: n.nameEn }, distanceKm: Number(n.distanceKm), villageId: existing?.nearby.find((x) => x.name.en === n.nameEn)?.villageId })),
+    nearby: values.nearby.map((n) => ({ name: { ar: n.nameAr, en: n.nameEn }, distanceKm: Number(n.distanceKm), villageId: n.villageId || undefined })),
     history: {
       overview: { ar: values.historyAr, en: values.historyEn },
       nameOrigin: { ar: values.nameOriginAr, en: values.nameOriginEn },

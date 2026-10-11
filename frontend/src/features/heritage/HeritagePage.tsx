@@ -36,6 +36,9 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
   const { villages, saveHeritage } = useData()
   const toast = useToast()
   const hasCategory = section === 'landmarks' || section === 'facilities'
+  const hasPeriod = section === 'background' || section === 'names'
+  // For historical names the period is the whole body, so the text boxes are hidden.
+  const hasBody = section !== 'names'
 
   const schema = z.object({
     villageId: z.string().min(1, t('Select a village', 'اختر القرية')),
@@ -44,6 +47,7 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
     bodyAr: z.string().trim().min(section === 'names' ? 0 : 10, t('Add a short text (10+ characters)', 'أضف نصًا قصيرًا (10 أحرف على الأقل)')),
     bodyEn: z.string().trim().min(section === 'names' ? 0 : 10, t('Add a short text (10+ characters)', 'أضف نصًا قصيرًا (10 أحرف على الأقل)')),
     category: z.string(),
+    period: z.string().trim(),
   })
   type Values = z.infer<typeof schema>
   const {
@@ -62,6 +66,7 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
         bodyAr: entry?.body.ar ?? '',
         bodyEn: entry?.body.en ?? '',
         category: entry?.category ?? (section === 'landmarks' ? 'architecture' : section === 'facilities' ? 'school' : ''),
+        period: entry?.period ?? '',
       })
   }, [open, entry, reset, section])
 
@@ -71,8 +76,9 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
       section,
       villageId: v.villageId,
       title: { ar: v.titleAr, en: v.titleEn },
-      body: { ar: v.bodyAr, en: v.bodyEn },
+      body: hasBody ? { ar: v.bodyAr, en: v.bodyEn } : { ar: '', en: '' },
       category: hasCategory ? v.category : undefined,
+      period: hasPeriod && v.period ? v.period : undefined,
       updatedAt: new Date().toISOString(),
     })
     toast.success(entry ? t('Entry updated', 'تم تحديث المدخل') : t('Entry added', 'تمت إضافة المدخل'))
@@ -80,7 +86,7 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
   }
 
   const titleLabel = section === 'names' ? t('Historical name', 'الاسم التاريخي') : t('Title', 'العنوان')
-  const bodyLabel = section === 'names' ? t('Period', 'الحقبة') : section === 'agriculture' ? t('Practices', 'الممارسات') : t('Description', 'الوصف')
+  const bodyLabel = section === 'agriculture' ? t('Practices', 'الممارسات') : t('Description', 'الوصف')
 
   return (
     <Dialog
@@ -132,6 +138,11 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
               )}
             </Field>
           )}
+          {hasPeriod && (
+            <Field label={t('Period', 'الحقبة')} hint={section === 'names' ? t('The date the name first appeared.', 'تاريخ أول ظهور لهذا الاسم.') : t('The date or era this background covers.', 'التاريخ أو الحقبة التي تغطيها هذه الخلفية.')}>
+              {(id, d) => <Input id={id} dir="auto" aria-describedby={d} placeholder={section === 'names' ? '1596' : t('e.g. Ottoman period, 1517–1917', 'مثال: العهد العثماني، 1517–1917')} {...register('period')} />}
+            </Field>
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={`${titleLabel} — ${t('Arabic', 'العربية')}`} required error={errors.titleAr?.message}>
@@ -140,12 +151,16 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
           <Field label={`${titleLabel} — English`} required error={errors.titleEn?.message}>
             {(id, d) => <Input id={id} dir="ltr" lang="en" aria-describedby={d} invalid={!!errors.titleEn} {...register('titleEn')} />}
           </Field>
-          <Field label={`${bodyLabel} — ${t('Arabic', 'العربية')}`} error={errors.bodyAr?.message}>
-            {(id, d) => <Textarea id={id} rows={4} dir="rtl" lang="ar" aria-describedby={d} invalid={!!errors.bodyAr} {...register('bodyAr')} />}
-          </Field>
-          <Field label={`${bodyLabel} — English`} error={errors.bodyEn?.message}>
-            {(id, d) => <Textarea id={id} rows={4} dir="ltr" lang="en" aria-describedby={d} invalid={!!errors.bodyEn} {...register('bodyEn')} />}
-          </Field>
+          {hasBody && (
+            <>
+              <Field label={`${bodyLabel} — ${t('Arabic', 'العربية')}`} error={errors.bodyAr?.message}>
+                {(id, d) => <Textarea id={id} rows={4} dir="rtl" lang="ar" aria-describedby={d} invalid={!!errors.bodyAr} {...register('bodyAr')} />}
+              </Field>
+              <Field label={`${bodyLabel} — English`} error={errors.bodyEn?.message}>
+                {(id, d) => <Textarea id={id} rows={4} dir="ltr" lang="en" aria-describedby={d} invalid={!!errors.bodyEn} {...register('bodyEn')} />}
+              </Field>
+            </>
+          )}
         </div>
       </form>
     </Dialog>
@@ -188,7 +203,7 @@ export function HeritagePage() {
       .filter((h) => h.section === section)
       .filter((h) => !villageId || h.villageId === villageId)
       .filter((h) => !category || h.category === category)
-      .filter((h) => !needle || [h.title.ar, h.title.en, h.body.ar, h.body.en].some((s) => normalizeSearch(s).includes(needle)))
+      .filter((h) => !needle || [h.title.ar, h.title.en, h.body.ar, h.body.en, h.period ?? ''].some((s) => normalizeSearch(s).includes(needle)))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }, [heritage, section, villageId, category, q])
 
@@ -275,7 +290,14 @@ export function HeritagePage() {
                       {categoryLabel(h.category) && <Badge tone="neutral">{categoryLabel(h.category)}</Badge>}
                     </div>
                     <p className="mt-0.5 text-xs text-muted">
-                      {villageName(h.villageId)} · {t('Updated', 'تحديث')} {formatDate(h.updatedAt)}
+                      {villageName(h.villageId)}
+                      {h.period && (
+                        <>
+                          {' · '}
+                          <bdi>{h.period}</bdi>
+                        </>
+                      )}{' '}
+                      · {t('Updated', 'تحديث')} {formatDate(h.updatedAt)}
                     </p>
                     {pick(h.body) && <p className="mt-1.5 line-clamp-2 text-sm text-ink/70">{pick(h.body)}</p>}
                   </div>
