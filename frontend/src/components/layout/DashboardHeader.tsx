@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Bell, BellOff, ChevronDown, LogOut, Menu, Search, Settings, UserCircle } from 'lucide-react'
+import { Bell, BellOff, ChevronDown, House, LogOut, Menu, Search, Settings, UserCircle } from 'lucide-react'
 import { notifications as seedNotifications } from '@/data/dashboard'
 import { roleLabels } from '@/i18n/labels'
 import { useAuth } from '@/hooks/useAuth'
@@ -54,6 +54,15 @@ export function DashboardHeader({ onMenu, onLogout }: { onMenu: () => void; onLo
         </form>
 
         <div className="ms-auto flex items-center gap-1">
+          <Link
+            to="/"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-ink transition hover:bg-beige"
+            aria-label={t('Home page', 'الصفحة الرئيسية')}
+            title={t('Home page', 'الصفحة الرئيسية')}
+          >
+            <House className="size-5" aria-hidden />
+            <span className="hidden md:inline">{t('Home', 'الرئيسية')}</span>
+          </Link>
           <LanguageToggle className="hidden sm:inline-flex" />
 
           <Popover

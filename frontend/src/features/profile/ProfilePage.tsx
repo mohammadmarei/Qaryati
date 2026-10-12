@@ -108,7 +108,7 @@ export function ProfilePage() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="flex items-center gap-2 text-muted">
-                  <Mail className="size-4" /> {t('Organisation', 'الجهة')}
+                  <Mail className="size-4" /> {t('Organization', 'الجهة')}
                 </dt>
                 <dd className="font-medium">{user.organization ?? '—'}</dd>
               </div>
@@ -136,7 +136,7 @@ export function ProfilePage() {
                   {(id, d) => <Input id={id} type="email" dir="ltr" aria-describedby={d} invalid={!!info.formState.errors.email} {...info.register('email')} />}
                 </Field>
               </div>
-              <Field label={t('Organisation', 'الجهة')} error={info.formState.errors.organization?.message}>
+              <Field label={t('Organization', 'الجهة')} error={info.formState.errors.organization?.message}>
                 {(id) => <Input id={id} {...info.register('organization')} />}
               </Field>
               <Field label={t('Role', 'الدور')} hint={t('Roles are assigned by an administrator.', 'يحدد مدير النظام الأدوار.')}>

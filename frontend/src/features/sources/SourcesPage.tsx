@@ -30,6 +30,7 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
     title: z.string().trim().min(3, t('Title is required', 'العنوان مطلوب')),
     type: z.enum(['book', 'article', 'archive', 'census', 'website', 'oral-history', 'map']),
     author: z.string().trim(),
+    organization: z.string().trim(),
     reference: z.string().trim().min(3, t('Add a reference (publisher, archive, collection…)', 'أضف مرجعًا (الناشر، الأرشيف، المجموعة…)')),
     url: z
       .string()
@@ -55,6 +56,7 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
         title: source?.title ?? '',
         type: source?.type ?? 'book',
         author: source?.author ?? '',
+        organization: source?.organization ?? '',
         reference: source?.reference ?? '',
         url: source?.url ?? '',
         publishedAt: source?.publishedAt.slice(0, 10) ?? '',
@@ -66,7 +68,7 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
 
   const onSubmit = (v: Values) => {
     const note = v.noteAr || v.noteEn ? { ar: v.noteAr, en: v.noteEn } : undefined
-    saveSource({ id: source?.id ?? uid('src'), title: v.title, type: v.type, author: v.author || undefined, reference: v.reference, url: v.url || undefined, publishedAt: v.publishedAt, villageIds: v.villageIds, note })
+    saveSource({ id: source?.id ?? uid('src'), title: v.title, type: v.type, author: v.author || undefined, organization: v.organization || undefined, reference: v.reference, url: v.url || undefined, publishedAt: v.publishedAt, villageIds: v.villageIds, note })
     toast.success(source ? t('Source updated', 'تم تحديث المصدر') : t('Source added', 'تمت إضافة المصدر'))
     onClose()
   }
@@ -107,13 +109,16 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
           <Field label={t('Publication date', 'تاريخ النشر')} required error={errors.publishedAt?.message}>
             {(id, d) => <DateInput id={id} aria-describedby={d} invalid={!!errors.publishedAt} {...register('publishedAt')} />}
           </Field>
-          <Field label={t('Author / organisation', 'المؤلف / الجهة')}>
+          <Field label={t('Author', 'المؤلف')}>
             {(id) => <Input id={id} dir="auto" {...register('author')} />}
           </Field>
-          <Field label={t('URL (optional)', 'الرابط (اختياري)')} error={errors.url?.message}>
-            {(id, d) => <Input id={id} dir="ltr" type="url" placeholder="https://" aria-describedby={d} invalid={!!errors.url} {...register('url')} />}
+          <Field label={t('Organization', 'الجهة')}>
+            {(id) => <Input id={id} dir="auto" {...register('organization')} />}
           </Field>
         </div>
+        <Field label={t('URL (optional)', 'الرابط (اختياري)')} error={errors.url?.message}>
+          {(id, d) => <Input id={id} dir="ltr" type="url" placeholder="https://" aria-describedby={d} invalid={!!errors.url} {...register('url')} />}
+        </Field>
         <Field label={t('Reference', 'المرجع')} required error={errors.reference?.message} hint={t('Publisher, archive, volume and page — enough to find it again.', 'الناشر أو الأرشيف أو المجلد والصفحة — ما يكفي للعثور عليه مجددًا.')}>
           {(id, d) => <Input id={id} dir="auto" aria-describedby={d} invalid={!!errors.reference} {...register('reference')} />}
         </Field>
@@ -174,7 +179,7 @@ export function SourcesPage() {
       (s) =>
         (!type || s.type === type) &&
         (!villageId || s.villageIds.includes(villageId)) &&
-        (!needle || normalizeSearch(`${s.title} ${s.author ?? ''} ${s.reference}`).includes(needle)),
+        (!needle || normalizeSearch(`${s.title} ${s.author ?? ''} ${s.organization ?? ''} ${s.reference}`).includes(needle)),
     )
   }, [sources, q, type, villageId])
 
@@ -195,7 +200,7 @@ export function SourcesPage() {
             {s.title}
           </p>
           <p className="mt-0.5 text-xs text-muted" dir="auto">
-            {[s.author, s.reference].filter(Boolean).join(' — ')}
+            {[s.author, s.organization, s.reference].filter(Boolean).join(' — ')}
           </p>
           {pick(s.note) && <p className="mt-1 line-clamp-2 text-xs text-ink/70">{pick(s.note)}</p>}
         </div>
@@ -261,7 +266,7 @@ export function SourcesPage() {
       />
       <div className="card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-stone-line p-4 md:flex-row md:items-center">
-          <SearchBar value={q} onChange={setQ} placeholder={t('Search title, author or reference…', 'ابحث بالعنوان أو المؤلف أو المرجع…')} className="md:w-80" />
+          <SearchBar value={q} onChange={setQ} placeholder={t('Search title, author, organization or reference…', 'ابحث بالعنوان أو المؤلف أو الجهة أو المرجع…')} className="md:w-80" />
           <Select value={type} onChange={(e) => setType(e.target.value as SourceType | '')} aria-label={t('Type', 'النوع')} className="h-10 md:w-48">
             <option value="">{t('All types', 'جميع الأنواع')}</option>
             {types.map((k) => (

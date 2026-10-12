@@ -63,6 +63,8 @@ export interface HeritageSite {
   kind: HeritageKind
   period?: Bilingual
   description: Bilingual
+  /** Photo of the landmark (data URL in the demo). */
+  image?: string
 }
 
 export interface CulturalPractice {
@@ -86,9 +88,18 @@ export interface NearbyPlace {
   villageId?: string
 }
 
+/** A major crop and how it is farmed. */
+export interface Crop extends Bilingual {
+  practices?: Bilingual
+}
+
 export interface Agriculture {
-  crops: Bilingual[]
-  practices: Bilingual
+  crops: Crop[]
+  /**
+   * Older, village-wide practices text. Kept for records written before
+   * practices were recorded per crop; the form moves it into the first crop.
+   */
+  practices?: Bilingual
   economy: Bilingual[]
 }
 
@@ -117,6 +128,8 @@ export interface Village {
   agriculture: Agriculture
   facilities: Facility[]
   sourceIds: string[]
+  /** Main photo of the village (data URL in the demo). Falls back to a stock photo, then to `art`. */
+  coverImage?: string
   art: ArtDirection
   featured?: boolean
   /** Depopulated or destroyed villages are documented too. */
@@ -147,6 +160,8 @@ export interface Source {
   title: string
   type: SourceType
   author?: string
+  /** Publishing or issuing body (institution, ministry, NGO…). */
+  organization?: string
   reference: string
   url?: string
   publishedAt: string

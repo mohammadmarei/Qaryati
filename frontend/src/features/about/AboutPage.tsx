@@ -88,7 +88,7 @@ export function AboutPage() {
           <div className="mt-7 grid gap-4 sm:grid-cols-2">
             {[
               { icon: Eye, title: t('Vision', 'الرؤية'), body: t('Every Palestinian village — inhabited or depopulated — can be found, read and remembered by name.', 'أن يمكن العثور على كل قرية فلسطينية — مأهولةً أو مُهجَّرة — وقراءتها وتذكّرها باسمها.') },
-              { icon: Target, title: t('Mission', 'الرسالة'), body: t('Collect, organise, verify and openly share village knowledge with rigour and respect.', 'جمع معرفة القرى وتنظيمها والتحقق منها ومشاركتها بدقّة واحترام.') },
+              { icon: Target, title: t('Mission', 'الرسالة'), body: t('Collect, organize, verify and openly share village knowledge with rigour and respect.', 'جمع معرفة القرى وتنظيمها والتحقق منها ومشاركتها بدقّة واحترام.') },
             ].map((c) => (
               <div key={c.title} className="rounded-[14px] border border-stone-line bg-white p-5">
                 <span className="grid size-10 place-items-center rounded-xl bg-accent-50 text-forest">

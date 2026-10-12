@@ -8,7 +8,7 @@ import { buildPlaceOptions, type PlaceOption } from '@/data/places'
 import { facilityKindLabels, heritageKindLabels, populationKindLabels, recordStatusLabels, sourceTypeLabels } from '@/i18n/labels'
 import { VillageArt } from '@/components/brand/VillageArt'
 import { Checkbox, Field, Select } from '@/components/forms/Fields'
-import { FileUpload } from '@/components/forms/FileUpload'
+import { ImageDrop } from '@/components/forms/ImageDrop'
 import { Badge } from '@/components/ui/Badge'
 import { SearchBar } from '@/components/ui/Misc'
 import { useData } from '@/hooks/useData'
@@ -27,6 +27,7 @@ export function BasicStep() {
   const palette = useWatch<VillageFormValues, 'palette'>({ name: 'palette' })
   const nameAr = useWatch<VillageFormValues, 'nameAr'>({ name: 'nameAr' })
   const nameEn = useWatch<VillageFormValues, 'nameEn'>({ name: 'nameEn' })
+  const coverImage = useWatch<VillageFormValues, 'coverImage'>({ name: 'coverImage' })
   const sceneLabels: Record<SceneKind, string> = {
     terraces: t('Terraces', 'مدرّجات'),
     grove: t('Olive grove', 'بستان زيتون'),
@@ -42,6 +43,14 @@ export function BasicStep() {
       <BilingualField label={t('Village name', 'اسم القرية')} ar="nameAr" en="nameEn" required />
       <BilingualField label={t('Short summary', 'ملخص قصير')} ar="summaryAr" en="summaryEn" required multiline rows={2} hint={t('One or two sentences shown on cards and search results.', 'جملة أو جملتان تظهران في البطاقات ونتائج البحث.')} />
       <BilingualField label={t('Full description', 'الوصف الكامل')} ar="descriptionAr" en="descriptionEn" multiline rows={5} />
+
+      <ImageDrop
+        label={t('Main image', 'الصورة الرئيسية')}
+        hint={t('Shown on the village card and at the top of its profile. JPG, PNG or WebP.', 'تظهر على بطاقة القرية وفي أعلى صفحتها. JPG أو PNG أو WebP.')}
+        value={coverImage}
+        onChange={(v) => setValue('coverImage', v, { shouldDirty: true })}
+        className="max-w-2xl"
+      />
 
       <fieldset>
         <legend className="text-sm font-medium text-ink">{t('Fallback illustration', 'الرسم البديل للغلاف')}</legend>
@@ -83,7 +92,7 @@ export function BasicStep() {
           </div>
           <div className="overflow-hidden rounded-2xl border border-stone-line bg-white">
             <div className="aspect-[4/3]">
-              <VillageArt seed={nameEn || 'preview'} scene={scene} palette={palette} />
+              {coverImage ? <img src={coverImage} alt="" className="h-full w-full object-cover" /> : <VillageArt seed={nameEn || 'preview'} scene={scene} palette={palette} />}
             </div>
             <div className="p-3">
               <p className="ar-display text-xl font-bold text-forest">{nameAr || 'اسم القرية'}</p>
@@ -347,6 +356,23 @@ export function HistoryStep() {
   )
 }
 
+function LandmarkImage({ index }: { index: number }) {
+  const { t } = useI18n()
+  const { setValue } = useFormContext<VillageFormValues>()
+  const image = useWatch<VillageFormValues, `heritage.${number}.image`>({ name: `heritage.${index}.image` })
+  return (
+    <ImageDrop
+      label={t('Image', 'الصورة')}
+      hint={t('One photo of this landmark.', 'صورة واحدة لهذا المعلم.')}
+      value={image}
+      onChange={(v) => setValue(`heritage.${index}.image`, v, { shouldDirty: true })}
+      maxSize={900}
+      aspect="aspect-[4/3]"
+      className="max-w-md"
+    />
+  )
+}
+
 export function HeritageStep() {
   const { t, pick } = useI18n()
   const { control, register } = useFormContext<VillageFormValues>()
@@ -372,13 +398,10 @@ export function HeritageStep() {
             </div>
             <BilingualField label={t('Name', 'الاسم')} ar={`heritage.${i}.nameAr`} en={`heritage.${i}.nameEn`} required />
             <BilingualField label={t('Description', 'الوصف')} ar={`heritage.${i}.descAr`} en={`heritage.${i}.descEn`} multiline rows={2} />
+            <LandmarkImage index={i} />
           </RepeatItem>
         ))}
-        <AddButton onClick={() => append({ id: uid('her'), kind: 'architecture', nameAr: '', nameEn: '', descAr: '', descEn: '' })}>{t('Add landmark', 'إضافة معلم')}</AddButton>
-      </div>
-      <div>
-        <p className="mb-2 text-sm font-medium text-ink">{t('Images', 'الصور')}</p>
-        <FileUpload />
+        <AddButton onClick={() => append({ id: uid('her'), kind: 'architecture', nameAr: '', nameEn: '', descAr: '', descEn: '', image: '' })}>{t('Add landmark', 'إضافة معلم')}</AddButton>
       </div>
     </div>
   )
@@ -386,11 +409,21 @@ export function HeritageStep() {
 
 export function AgricultureStep() {
   const { t } = useI18n()
+  const { control } = useFormContext<VillageFormValues>()
+  const { fields, append, remove } = useFieldArray({ control, name: 'crops' })
   return (
     <div className="space-y-6">
       <StepIntro title={t('Agriculture & economy', 'الزراعة والاقتصاد')} description={t('What grows here, how the land is worked and how people make a living.', 'ما يُزرع هنا، وكيف تُفلح الأرض، وكيف يكسب الناس عيشهم.')} />
-      <BilingualField label={t('Major crops', 'المحاصيل الرئيسية')} ar="cropsAr" en="cropsEn" hint={t('Separate with commas, in the same order in both languages.', 'افصل بينها بفواصل وبالترتيب نفسه في اللغتين.')} />
-      <BilingualField label={t('Agricultural practices', 'الممارسات الزراعية')} ar="practicesAr" en="practicesEn" multiline rows={3} />
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-ink">{t('Major crops', 'المحاصيل الرئيسية')}</p>
+        {fields.map((f, i) => (
+          <RepeatItem key={f.id} index={i} title={t('Crop', 'محصول')} onRemove={() => remove(i)}>
+            <BilingualField label={t('Name', 'الاسم')} ar={`crops.${i}.ar`} en={`crops.${i}.en`} required />
+            <BilingualField label={t('Agricultural practices', 'الممارسات الزراعية')} ar={`crops.${i}.practicesAr`} en={`crops.${i}.practicesEn`} multiline rows={2} hint={t('How this crop is grown: irrigation, terraces, seasons…', 'كيف يُزرع هذا المحصول: الري، المدرّجات، المواسم…')} />
+          </RepeatItem>
+        ))}
+        <AddButton onClick={() => append({ ar: '', en: '', practicesAr: '', practicesEn: '' })}>{t('Add crop', 'إضافة محصول')}</AddButton>
+      </div>
       <BilingualField label={t('Local economic activities', 'الأنشطة الاقتصادية المحلية')} ar="economyAr" en="economyEn" hint={t('Separate with commas.', 'افصل بينها بفواصل.')} />
     </div>
   )
@@ -436,7 +469,7 @@ export function SourcesStep() {
   const { sources } = useData()
   const [q, setQ] = useState('')
   const err = useFieldError()('sourceIds')
-  const list = sources.filter((s) => !q || `${s.title} ${s.author ?? ''}`.toLowerCase().includes(q.toLowerCase()))
+  const list = sources.filter((s) => !q || `${s.title} ${s.author ?? ''} ${s.organization ?? ''}`.toLowerCase().includes(q.toLowerCase()))
 
   const toggle = (id: string) => {
     const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]
@@ -472,7 +505,7 @@ export function SourcesStep() {
                     {s.title}
                   </span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    {pick(sourceTypeLabels[s.type])} · {s.author ?? s.reference} · {formatDate(s.publishedAt, { year: 'numeric' })}
+                    {pick(sourceTypeLabels[s.type])} · {s.author ?? s.organization ?? s.reference} · {formatDate(s.publishedAt, { year: 'numeric' })}
                   </span>
                 </span>
               </button>

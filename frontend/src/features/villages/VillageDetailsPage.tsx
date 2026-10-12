@@ -70,7 +70,7 @@ export function VillageDetailsPage() {
   const related = villages.filter((v) => v.id !== village.id && isPublic(v) && (v.governorateId === village.governorateId || nearbyVillages.some((n) => n.id === v.id)))
   const relatedList = (related.length ? related : villages.filter((v) => v.id !== village.id && v.featured && isPublic(v))).slice(0, 3)
   const coords = `${village.coordinates.lat.toFixed(2)}°N, ${village.coordinates.lng.toFixed(2)}°E`
-  const sourcesForPopulation = [...new Set(records.map((r) => sources.find((s) => s.id === r.sourceId)?.author).filter(Boolean))].slice(0, 1)[0]
+  const sourcesForPopulation = [...new Set(records.map((r) => sources.find((s) => s.id === r.sourceId)).map((s) => s?.author ?? s?.organization).filter(Boolean))].slice(0, 1)[0]
 
   const nav = [
     { id: 'overview', label: t('Overview', 'نظرة عامة') },

@@ -133,7 +133,7 @@ function EditUserDialog({ user, onClose, isSelf }: { user: User | null; onClose:
         <Field label={t('Full name', 'الاسم الكامل')} required error={errors.name?.message}>
           {(id, d) => <Input id={id} aria-describedby={d} invalid={!!errors.name} {...register('name')} />}
         </Field>
-        <Field label={t('Organisation', 'الجهة')}>
+        <Field label={t('Organization', 'الجهة')}>
           {(id) => <Input id={id} {...register('organization')} />}
         </Field>
         <Field label={t('Role', 'الدور')} hint={role ? roleHelp[role] : undefined}>
@@ -260,7 +260,7 @@ export function UsersPage() {
 
       <div className="card overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-stone-line p-4 md:flex-row md:items-center">
-          <SearchBar value={q} onChange={setQ} placeholder={t('Search name, email or organisation…', 'ابحث بالاسم أو البريد أو الجهة…')} className="md:w-80" />
+          <SearchBar value={q} onChange={setQ} placeholder={t('Search name, email or organization…', 'ابحث بالاسم أو البريد أو الجهة…')} className="md:w-80" />
           <Select value={role} onChange={(e) => setRole(e.target.value as Role | '')} aria-label={t('Role', 'الدور')} className="h-10 md:w-48">
             <option value="">{t('All roles', 'جميع الأدوار')}</option>
             {roles.map((r) => (

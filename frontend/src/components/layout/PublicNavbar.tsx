@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router'
 import { Globe, LayoutDashboard, Menu, X } from 'lucide-react'
 import { useI18n } from '@/hooks/useI18n'
@@ -112,7 +113,12 @@ export function PublicNavbar() {
         </div>
       </div>
 
-      {open && (
+      {/*
+        Rendered into <body>: the header's backdrop blur makes it the containing
+        block for fixed children, which squeezed this panel to zero height.
+      */}
+      {open &&
+        createPortal(
         <div id="mobile-menu" className="fixed inset-x-0 top-[78px] bottom-0 z-[500] flex animate-fade-in flex-col overflow-y-auto bg-white lg:hidden">
           <nav aria-label={t('Mobile', 'قائمة الجوال')} className="flex flex-col px-5 py-3">
             {links.map((l) => (
@@ -140,8 +146,9 @@ export function PublicNavbar() {
               </>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </header>
   )
 }

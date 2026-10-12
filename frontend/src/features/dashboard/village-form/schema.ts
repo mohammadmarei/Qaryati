@@ -32,6 +32,7 @@ export function buildVillageSchema(t: T) {
     summaryEn: req('Write a short summary (20+ characters)', 'اكتب ملخصًا قصيرًا (20 حرفًا على الأقل)', 20),
     descriptionAr: z.string().trim(),
     descriptionEn: z.string().trim(),
+    coverImage: z.string(),
     scene: z.enum(['terraces', 'grove', 'ruins', 'hilltop', 'valley', 'plain']),
     palette: z.number().int().min(0).max(5),
     featured: z.boolean(),
@@ -90,13 +91,18 @@ export function buildVillageSchema(t: T) {
         nameEn: req('Name required', 'الاسم مطلوب'),
         descAr: z.string(),
         descEn: z.string(),
+        image: z.string(),
       }),
     ),
     // 8. Agriculture
-    cropsAr: z.string(),
-    cropsEn: z.string(),
-    practicesAr: z.string(),
-    practicesEn: z.string(),
+    crops: z.array(
+      z.object({
+        ar: req('Name required', 'الاسم مطلوب'),
+        en: req('Name required', 'الاسم مطلوب'),
+        practicesAr: z.string(),
+        practicesEn: z.string(),
+      }),
+    ),
     economyAr: z.string(),
     economyEn: z.string(),
     // 9. Facilities
@@ -117,7 +123,7 @@ export const stepFields: (keyof VillageFormValues)[][] = [
   ['population'],
   ['historyAr', 'historyEn', 'nameOriginAr', 'nameOriginEn', 'events'],
   ['heritage'],
-  ['cropsAr', 'cropsEn', 'practicesAr', 'practicesEn', 'economyAr', 'economyEn'],
+  ['crops', 'economyAr', 'economyEn'],
   ['facilities'],
   ['sourceIds'],
 ]
@@ -129,6 +135,7 @@ export const emptyValues = (): VillageFormValues => ({
   summaryEn: '',
   descriptionAr: '',
   descriptionEn: '',
+  coverImage: '',
   scene: 'terraces',
   palette: 0,
   featured: false,
@@ -150,10 +157,7 @@ export const emptyValues = (): VillageFormValues => ({
   nameOriginEn: '',
   events: [],
   heritage: [],
-  cropsAr: '',
-  cropsEn: '',
-  practicesAr: '',
-  practicesEn: '',
+  crops: [],
   economyAr: '',
   economyEn: '',
   facilities: [],
@@ -166,6 +170,20 @@ const splitList = (s: string, sep = /[,،]/) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
+/**
+ * Crops for the form, each with its own practices. Records saved before
+ * practices were per crop have one village-wide text: it is placed in the
+ * first crop so nothing is lost and the editor can redistribute it.
+ */
+function cropsWithPractices(v: Village): VillageFormValues['crops'] {
+  const legacy = v.agriculture.practices
+  const anyPerCrop = v.agriculture.crops.some((c) => c.practices?.ar || c.practices?.en)
+  return v.agriculture.crops.map((c, i) => {
+    const p = c.practices ?? (!anyPerCrop && i === 0 ? legacy : undefined)
+    return { ar: c.ar, en: c.en, practicesAr: p?.ar ?? '', practicesEn: p?.en ?? '' }
+  })
+}
+
 export function valuesFromVillage(v: Village, records: PopulationRecord[], villages: Village[] = []): VillageFormValues {
   /** Older entries may name a profiled village without linking it; link them by English name. */
   const linkedId = (en: string) => villages.find((x) => x.name.en.toLowerCase() === en.toLowerCase())?.id
@@ -176,6 +194,7 @@ export function valuesFromVillage(v: Village, records: PopulationRecord[], villa
     summaryEn: v.summary.en,
     descriptionAr: v.description.ar,
     descriptionEn: v.description.en,
+    coverImage: v.coverImage ?? '',
     scene: v.art.scene,
     palette: v.art.palette,
     featured: Boolean(v.featured),
@@ -202,11 +221,8 @@ export function valuesFromVillage(v: Village, records: PopulationRecord[], villa
     nameOriginAr: v.history.nameOrigin.ar,
     nameOriginEn: v.history.nameOrigin.en,
     events: v.history.events.map((e) => ({ id: e.id, year: e.year, titleAr: e.title.ar, titleEn: e.title.en, descAr: e.description.ar, descEn: e.description.en })),
-    heritage: v.heritage.map((h) => ({ id: h.id, kind: h.kind, nameAr: h.name.ar, nameEn: h.name.en, descAr: h.description.ar, descEn: h.description.en })),
-    cropsAr: v.agriculture.crops.map((c) => c.ar).join('، '),
-    cropsEn: v.agriculture.crops.map((c) => c.en).join(', '),
-    practicesAr: v.agriculture.practices.ar,
-    practicesEn: v.agriculture.practices.en,
+    heritage: v.heritage.map((h) => ({ id: h.id, kind: h.kind, nameAr: h.name.ar, nameEn: h.name.en, descAr: h.description.ar, descEn: h.description.en, image: h.image ?? '' })),
+    crops: cropsWithPractices(v),
     economyAr: v.agriculture.economy.map((c) => c.ar).join('، '),
     economyEn: v.agriculture.economy.map((c) => c.en).join(', '),
     facilities: v.facilities.map((f) => ({ id: f.id, kind: f.kind, nameAr: f.name.ar, nameEn: f.name.en, count: f.count !== undefined ? String(f.count) : '' })),
@@ -253,15 +269,21 @@ export function villageFromValues(values: VillageFormValues, existing: Village |
       name: { ar: h.nameAr, en: h.nameEn },
       description: { ar: h.descAr, en: h.descEn },
       period: existing?.heritage.find((x) => x.id === h.id)?.period,
+      image: h.image || undefined,
     })),
     culture: existing?.culture ?? [],
     agriculture: {
-      crops: pairLists(values.cropsAr, values.cropsEn),
-      practices: { ar: values.practicesAr, en: values.practicesEn },
+      crops: values.crops
+        .map((c) => {
+          const practices = { ar: c.practicesAr.trim(), en: c.practicesEn.trim() }
+          return { ar: c.ar.trim(), en: c.en.trim(), practices: practices.ar || practices.en ? practices : undefined }
+        })
+        .filter((c) => c.ar || c.en),
       economy: pairLists(values.economyAr, values.economyEn),
     },
     facilities: values.facilities.map((f) => ({ id: f.id, kind: f.kind as FacilityKind, name: { ar: f.nameAr, en: f.nameEn }, count: f.count ? Number(f.count) : undefined })),
     sourceIds: values.sourceIds,
+    coverImage: values.coverImage || undefined,
     art: { scene: values.scene as SceneKind, palette: values.palette },
     featured: values.featured,
     depopulated: existing?.depopulated,

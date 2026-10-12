@@ -106,13 +106,16 @@ export function StatsStrip() {
     <section className="border-b border-stone-line bg-white" aria-label={t('Platform figures', 'أرقام المنصة')}>
       <div className={cn(container, 'grid grid-cols-2 gap-y-4 py-6 lg:grid-cols-4')}>
         {stats.map((s, i) => (
-          <div key={s.label} className={cn('flex items-center justify-center gap-3.5 border-stone-line px-4 py-2 sm:px-6', i % 2 === 0 && 'border-e', i === 1 && 'lg:border-e')}>
-            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-50 text-forest">
-              <s.icon className="size-5" aria-hidden />
-            </span>
-            <div>
-              <strong className="block font-latin text-2xl leading-tight font-bold text-forest">{s.value}</strong>
-              <small className="mt-1 block text-xs text-muted">{s.label}</small>
+          <div key={s.label} className={cn('flex justify-center border-stone-line px-4 py-2 sm:px-6', i % 2 === 0 && 'border-e', i === 1 && 'lg:border-e')}>
+            {/* Fixed-width block: every card is laid out the same, whatever its label length. */}
+            <div className="flex w-full max-w-[13.5rem] items-center gap-3.5">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-50 text-forest">
+                <s.icon className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <strong className="block font-latin text-2xl leading-tight font-bold text-forest">{s.value}</strong>
+                <small className="mt-1 block text-xs text-muted">{s.label}</small>
+              </div>
             </div>
           </div>
         ))}

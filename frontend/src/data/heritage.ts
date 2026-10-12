@@ -49,7 +49,10 @@ export const heritageEntries: HeritageEntry[] = villages.flatMap((v) => {
         en: v.agriculture.crops.map((c) => c.en).join(', '),
         ar: v.agriculture.crops.map((c) => c.ar).join('، '),
       },
-      body: v.agriculture.practices,
+      body: v.agriculture.practices ?? {
+        en: v.agriculture.crops.map((c) => c.practices?.en).filter(Boolean).join(' '),
+        ar: v.agriculture.crops.map((c) => c.practices?.ar).filter(Boolean).join(' '),
+      },
       updatedAt: v.updatedAt,
     },
     ...v.facilities.map((f) => ({

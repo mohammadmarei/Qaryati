@@ -111,7 +111,7 @@ export function HeritageGrid({ village }: { village: Village }) {
         <article key={h.id} className="group overflow-hidden rounded-[14px] border border-stone-line bg-white">
           <VillagePhoto
             village={{ id: h.id, art: village.art }}
-            src={heritagePhotos[i % heritagePhotos.length]}
+            src={h.image || heritagePhotos[i % heritagePhotos.length]}
             alt={pick(h.name)}
             className="h-44"
             imgClassName="transition-transform duration-500 group-hover:scale-[1.04]"
@@ -176,20 +176,38 @@ export function Facilities({ village }: { village: Village }) {
 export function Agriculture({ village }: { village: Village }) {
   const { pick, t } = useI18n()
   const { practices, crops, economy } = village.agriculture
-  if (!pick(practices) && !crops.length && !economy.length && !village.culture.length) return <NoInfo />
+  const general = practices ? pick(practices) : ''
+  const perCrop = crops.some((c) => c.practices && pick(c.practices))
+  if (!general && !crops.length && !economy.length && !village.culture.length) return <NoInfo />
   return (
     <div className="space-y-5">
-      {pick(practices) && <p className="leading-loose text-[#475569]">{pick(practices)}</p>}
+      {general && <p className="leading-loose text-[#475569]">{general}</p>}
       {crops.length > 0 && (
         <div>
           <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Major crops', 'المحاصيل الرئيسية')}</h3>
-          <ul className="flex flex-wrap gap-2">
-            {crops.map((c) => (
-              <li key={c.en} className="rounded-full border border-olive-200 bg-accent-50 px-3.5 py-1.5 text-[13px] font-bold text-forest">
-                {pick(c)}
-              </li>
-            ))}
-          </ul>
+          {perCrop ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {crops.map((c, i) => (
+                <li key={`${c.en}-${i}`} className="rounded-xl border border-olive-200 bg-accent-50/60 p-4">
+                  <b className="block text-[15px] text-forest">{pick(c)}</b>
+                  {c.practices && pick(c.practices) && (
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#475569]">
+                      <span className="font-semibold text-forest/80">{t('Practices', 'الممارسات')}: </span>
+                      {pick(c.practices)}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {crops.map((c, i) => (
+                <li key={`${c.en}-${i}`} className="rounded-full border border-olive-200 bg-accent-50 px-3.5 py-1.5 text-[13px] font-bold text-forest">
+                  {pick(c)}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {economy.length > 0 && (
@@ -243,7 +261,7 @@ export function SourcesList({ sources, emptyLabel }: { sources: Source[]; emptyL
                 {s.title}
               </p>
               <p className="mt-1 text-xs text-muted" dir="auto">
-                {[s.author, s.reference].filter(Boolean).join(' — ')} · {formatDate(s.publishedAt, { year: 'numeric' })} · {pick(sourceTypeLabels[s.type])}
+                {[s.author, s.organization, s.reference].filter(Boolean).join(' — ')} · {formatDate(s.publishedAt, { year: 'numeric' })} · {pick(sourceTypeLabels[s.type])}
               </p>
               {s.url && (
                 <a href={s.url} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold break-all text-accent-dark hover:underline">

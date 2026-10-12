@@ -16,7 +16,7 @@ export function VillagePhoto({
   imgClassName,
   eager,
 }: {
-  village: Pick<Village, 'id' | 'art'>
+  village: Pick<Village, 'id' | 'art'> & Partial<Pick<Village, 'coverImage'>>
   src?: string
   alt: string
   className?: string
@@ -30,7 +30,7 @@ export function VillagePhoto({
         <VillageArt seed={village.id} scene={village.art.scene} palette={village.art.palette} label={alt} />
       ) : (
         <img
-          src={src ?? photoFor(village)}
+          src={src ?? (village.coverImage || photoFor(village))}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"

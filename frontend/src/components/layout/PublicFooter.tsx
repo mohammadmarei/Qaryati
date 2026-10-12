@@ -42,7 +42,7 @@ export function PublicFooter() {
         <div>
           <Logo inverted />
           <p className="mt-5 max-w-[17rem] text-[13px] leading-loose text-[#9fb4b0]">
-            {t('An independent knowledge platform for preserving and organising the memory of Palestinian villages.', 'منصة معرفية مستقلة لحفظ وتنظيم ذاكرة القرى الفلسطينية.')}
+            {t('An independent knowledge platform for preserving and organizing the memory of Palestinian villages.', 'منصة معرفية مستقلة لحفظ وتنظيم ذاكرة القرى الفلسطينية.')}
           </p>
           <ul className="mt-5 space-y-2 text-[13px] text-[#9fb4b0]">
             <li className="flex items-center gap-2">
