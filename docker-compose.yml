@@ -1,0 +1,58 @@
+# Qaryati — local infrastructure
+#
+#   cp .env.example .env            # then set POSTGRES_PASSWORD
+#   docker compose up --build -d    # PostgreSQL + backend (production build)
+#
+# Optional:
+#   docker compose --profile frontend up --build -d                     # also serve the UI
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up   # backend with hot reload
+
+name: qaryati
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-qaryati}
+      POSTGRES_USER: ${POSTGRES_USER:-qaryati}
+      # No default on purpose: the stack refuses to start without a password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      # Bound to localhost only, for local DB tools; other containers use the internal network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      target: runtime
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-qaryati}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-qaryati}
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+
+  frontend:
+    profiles: ["frontend"]
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+
+volumes:
+  db-data:
