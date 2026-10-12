@@ -1,0 +1,16 @@
+# Development override: backend with hot reload and source mounted from the host.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+services:
+  backend:
+    build:
+      target: dev
+    environment:
+      NODE_ENV: development
+      # File-change events are not always forwarded from Windows/macOS hosts
+      # into containers, so let the TypeScript watcher poll instead.
+      TSC_WATCHFILE: DynamicPriorityPolling
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/test:/app/test
