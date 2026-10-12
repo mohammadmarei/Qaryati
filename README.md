@@ -28,3 +28,8 @@ docker compose down -v                                                # stop and
 ```
 
 Configuration lives in `.env` (git-ignored). `.env.example` lists every variable; `POSTGRES_PASSWORD` has no default, so the stack will not start until it is set.
+
+### Troubleshooting
+
+- **`ports are not available ... 5432`** — a PostgreSQL server is already installed on your machine. Set `POSTGRES_PORT=5433` (or any free port) in `.env`. Only the host port changes; the backend still reaches the database inside Docker on 5432.
+- **`docker: command not found`** right after installing Docker Desktop — open a new terminal so it picks up the updated `PATH`.
