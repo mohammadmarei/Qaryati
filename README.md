@@ -6,14 +6,14 @@ Advanced Software Project
 Requirements: Docker with Compose v2 (Docker Desktop on Windows/macOS).
 
 ```bash
-cp .env.example .env        # then set POSTGRES_PASSWORD
+cp .env.example .env        # then set DB_PASSWORD
 docker compose up --build -d
 ```
 
 | Service | URL | Notes |
 |---|---|---|
 | Backend | http://localhost:3000 | Health check: `GET /health` |
-| PostgreSQL | `localhost:5432` | Bound to localhost only |
+| MySQL 8.4 | `localhost:3306` | Bound to localhost only; user/password from `.env` |
 | Frontend (optional) | http://localhost:8080 | Start with `--profile frontend` |
 
 Other useful commands:
@@ -27,9 +27,10 @@ docker compose down                                                   # stop (ke
 docker compose down -v                                                # stop and delete database data
 ```
 
-Configuration lives in `.env` (git-ignored). `.env.example` lists every variable; `POSTGRES_PASSWORD` has no default, so the stack will not start until it is set.
+Configuration lives in `.env` (git-ignored). `.env.example` lists every variable; `DB_PASSWORD` has no default, so the stack will not start until it is set. The backend receives the connection as `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` and `DB_DATABASE`.
 
 ### Troubleshooting
 
-- **`ports are not available ... 5432`** — a PostgreSQL server is already installed on your machine. Set `POSTGRES_PORT=5433` (or any free port) in `.env`. Only the host port changes; the backend still reaches the database inside Docker on 5432.
+- **`ports are not available ... 3306`** — a MySQL server is already running on your machine (for example XAMPP). Stop it, or set `MYSQL_PORT=3307` (or any free port) in `.env`. Only the host port changes; the backend still reaches the database inside Docker on 3306.
+- **Running the backend without Docker** — start only the database with `docker compose up -d db`, copy `backend/.env.example` to `backend/.env`, and set `DB_PORT` to your `MYSQL_PORT`.
 - **`docker: command not found`** right after installing Docker Desktop — open a new terminal so it picks up the updated `PATH`.
