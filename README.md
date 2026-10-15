@@ -1,6 +1,14 @@
 # Qaryati
 Advanced Software Project
 
+## Documentation
+
+- [Architecture](docs/architecture/README.md) — system context, modules and boundaries, request flow, dependency rules
+- Architecture Decision Records (ADRs)
+  - [ADR-0001 — Backend stack: NestJS with TypeScript](docs/adr/0001-backend-stack-nestjs-typescript.md)
+  - [ADR-0002 — Modular monolith with layered feature modules](docs/adr/0002-modular-monolith-with-layered-feature-modules.md)
+  - [ADR-0003 — MySQL with TypeORM, migrations only, raw SQL for selected queries](docs/adr/0003-mysql-with-typeorm-and-migrations.md)
+
 ## Running with Docker
 
 Requirements: Docker with Compose v2 (Docker Desktop on Windows/macOS).
