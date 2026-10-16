@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { HealthModule } from './health/health.module';
-
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AppConfigService } from './core/config/app-config.service';
+import { CoreModule } from './core/core.module';
+import { buildTypeOrmOptions } from './core/database/typeorm-options';
 
-// Entities
+// Entities not yet owned by a feature module. Each owner moves theirs into
+// src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
 import { Village } from './villages/village.entity';
 import { Source } from './sources/source.entity';
 import { VillageRelation } from './village-relations/village-relation.entity';
@@ -45,33 +44,17 @@ const entities = [
   VillageAgriculturalProduct,
 ];
 
+/**
+ * Composition root: wires the platform (core) and the database together.
+ * Feature modules are added to `imports` as they are created.
+ */
 @Module({
   imports: [
-    // Existing health module
-    HealthModule,
-
-    // Load environment variables from .env
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
-
-    // Connect TypeORM to MySQL
+    CoreModule,
     TypeOrmModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'mysql' as const,
-        host: configService.get<string>('DB_HOST'),
-        port: configService.get<number>('DB_PORT', 3306),
-        username: configService.get<string>('DB_USERNAME'),
-        password: configService.get<string>('DB_PASSWORD'),
-        database: configService.get<string>('DB_DATABASE'),
-        entities,
-        synchronize: false,
-      }),
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => buildTypeOrmOptions(config.database, entities),
     }),
   ],
-  controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}

@@ -47,6 +47,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       # Read by TypeOrmModule in src/app.module.ts
       DB_HOST: db
       DB_PORT: 3306
