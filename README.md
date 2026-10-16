@@ -20,7 +20,8 @@ docker compose up --build -d
 
 | Service | URL | Notes |
 |---|---|---|
-| Backend | http://localhost:3000 | Health check: `GET /health` |
+| Backend API | http://localhost:3000/api/v1 | All endpoints are versioned under `/api/v1` |
+| Health checks | http://localhost:3000/health | `GET /health` (process up), `GET /health/ready` (database reachable) |
 | MySQL 8.4 | `localhost:3306` | Bound to localhost only; user/password from `.env` |
 | Frontend (optional) | http://localhost:8080 | Start with `--profile frontend` |
 

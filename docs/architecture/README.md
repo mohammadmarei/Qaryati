@@ -265,11 +265,67 @@ Key rules shown here:
   together, so a change can never be saved without its "who and when".
 - **Authorization happens before validation and business logic**, so unauthenticated callers learn
   nothing about the payload rules.
-- **One error format** for the whole API, produced only by the global exception filter. The exact
-  format is defined in `feature/core-config`; it must carry at least `statusCode`, `error`,
-  `message`, optional field-level `details` and the `requestId`.
+- **One error format** for the whole API, produced only by the global exception filter. See [6.1 Error format](#61-error-format).
 - **Every log line carries the request id**, and logs never contain passwords, tokens or full request
   bodies of auth endpoints.
+
+### 6.1 Error format
+
+Every error, from any layer, reaches the client in this shape (implemented by
+`GlobalExceptionFilter` in `src/core/errors`):
+
+```json
+{
+  "statusCode": 400,
+  "error": "VALIDATION_FAILED",
+  "message": "Request validation failed",
+  "details": [{ "field": "year", "messages": ["year must not be greater than 2035"] }],
+  "requestId": "4b1f0c2e-…",
+  "timestamp": "2026-10-16T10:00:00.000Z",
+  "path": "/api/v1/villages/12/population-records"
+}
+```
+
+- `error` is a stable machine-readable code; `message` is for humans and may change. `details` only
+  appears for field-level problems. `requestId` equals the `X-Request-Id` response header.
+- Services never build HTTP errors. They throw the domain errors from `src/common`:
+
+| Throw | Status | Default `error` | Typical use |
+|---|---|---|---|
+| `ValidationFailedError(details)` | 400 | `VALIDATION_FAILED` | Thrown automatically by the global `ValidationPipe`; also for checks a DTO cannot express |
+| `NotFoundError('Village', id)` | 404 | `NOT_FOUND` | Missing resource |
+| `ConflictError(message, code?)` | 409 | `CONFLICT` | Duplicates, concurrent edits |
+| `BusinessRuleError(message, code?)` | 422 | `BUSINESS_RULE_VIOLATION` | Domain rules, e.g. `POPULATION_DUPLICATE_YEAR` |
+
+- Known MySQL errors are translated without leaking SQL: duplicate key → 409 `DUPLICATE_RESOURCE`,
+  missing foreign key → 422 `INVALID_REFERENCE`, row still referenced → 409 `RESOURCE_IN_USE`.
+- Anything else becomes 500 `INTERNAL_ERROR` with a generic message; the real cause and stack trace
+  are only logged, under the same request id.
+
+### 6.2 Using `core` and `common` in a feature module
+
+```ts
+// List endpoint: query DTO extends the shared pagination parameters
+export class ListVillagesQueryDto extends PaginationQueryDto {
+  @IsOptional() @Type(() => Number) @IsInt() governorateId?: number;
+}
+
+// Service: whitelist sort fields, page with skip/take, return the shared envelope
+const order = parseSort(query.sort, ['name', 'updatedAt'] as const, [{ field: 'name', direction: 'ASC' }]);
+const [rows, total] = await repo.findAndCount({ ...toSkipTake(query), order: /* map order */ });
+return toPaginated(rows.map(toResponse), total, query);
+
+// Configuration: inject AppConfigService, never read process.env
+constructor(private readonly config: AppConfigService) {}
+
+// Logging: Nest's Logger goes through AppLogger (request id added, secrets masked)
+private readonly logger = new Logger(VillagesService.name);
+this.logger.log({ msg: 'Village created', villageId });
+```
+
+Environment variables are validated at startup (`src/core/config/env.validation.ts`); the app refuses
+to start with a list of every missing or invalid variable. `NODE_ENV` selects defaults: `development`
+→ debug, readable logs; `test` → warnings only; `production` → info, JSON logs.
 
 ## 7. External integration
 
@@ -336,7 +392,7 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
 | Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL; migrations still to add |
 | Feature modules, controllers, services | Not started. Entities currently sit in one folder per table under `src/` |
-| Config, logging, error format, validation | Planned (`feature/core-config`) |
+| Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
 | Auth and roles | Planned (`feature/auth`) |
 | External geo provider | Planned (`feature/external-api`) |
 
