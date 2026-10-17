@@ -3,11 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppConfigService } from './core/config/app-config.service';
 import { CoreModule } from './core/core.module';
 import { buildTypeOrmOptions } from './core/database/typeorm-options';
+import { SourcesProvenanceModule } from './modules/sources-provenance';
 
 // Entities not yet owned by a feature module. Each owner moves theirs into
 // src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
 import { Village } from './villages/village.entity';
-import { Source } from './sources/source.entity';
 import { VillageRelation } from './village-relations/village-relation.entity';
 import { AgriculturalProduct } from './agricultural-products/agricultural-product.entity';
 import { AuditLog } from './audit-logs/audit-log.entity';
@@ -20,13 +20,11 @@ import { PopulationRecord } from './population-records/population-record.entity'
 import { Role } from './roles/role.entity';
 import { User } from './users/user.entity';
 import { UserRole } from './user-roles/user-role.entity';
-import { Verification } from './verification/verification.entity';
 import { VillageName } from './village-names/village-name.entity';
 import { VillageAgriculturalProduct } from './village-agricultural-products/village-agricultural-product.entity';
 
 const entities = [
   Village,
-  Source,
   VillageRelation,
   AgriculturalProduct,
   AuditLog,
@@ -39,7 +37,6 @@ const entities = [
   Role,
   User,
   UserRole,
-  Verification,
   VillageName,
   VillageAgriculturalProduct,
 ];
@@ -55,6 +52,7 @@ const entities = [
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => buildTypeOrmOptions(config.database, entities),
     }),
+    SourcesProvenanceModule,
   ],
 })
 export class AppModule {}
