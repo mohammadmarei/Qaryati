@@ -8,6 +8,9 @@ Advanced Software Project
   - [ADR-0001 — Backend stack: NestJS with TypeScript](docs/adr/0001-backend-stack-nestjs-typescript.md)
   - [ADR-0002 — Modular monolith with layered feature modules](docs/adr/0002-modular-monolith-with-layered-feature-modules.md)
   - [ADR-0003 — MySQL with TypeORM, migrations only, raw SQL for selected queries](docs/adr/0003-mysql-with-typeorm-and-migrations.md)
+  - [ADR-0004 — Permission policy and verification workflow](docs/adr/0004-permission-policy-and-verification-workflow.md)
+- API reference
+  - [Sources, verification and permissions](docs/api/sources-provenance.md)
 
 ## Running with Docker
 

@@ -391,8 +391,9 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
 | Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL; migrations still to add |
-| Feature modules, controllers, services | Not started. Entities currently sit in one folder per table under `src/` |
+| Feature modules, controllers, services | In progress. `sources-provenance` is the first module under `src/modules/`; the other entities still sit in one folder per table under `src/` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
+| Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
 | Auth and roles | Planned (`feature/auth`) |
 | External geo provider | Planned (`feature/external-api`) |
 
@@ -411,7 +412,7 @@ The current one-folder-per-table structure maps onto the target modules like thi
 | `population-records` | `population` |
 | `historical-events`, `landmarks` | `history-heritage` |
 | `agricultural-products`, `village-agricultural-products`, `economic-activities`, `facilities` | `economy-facilities` |
-| `sources`, `verification` | `sources-provenance` |
+| `sources`, `verification` | `sources-provenance` (moved; the old paths re-export the entities until nothing imports them) |
 | `audit-logs` | `audit-log` |
 | `users`, `roles`, `user-roles` | `users` (used by `auth`) |
 | `health` | `core` |
@@ -427,3 +428,4 @@ everyone.
 | [0001](../adr/0001-backend-stack-nestjs-typescript.md) | Backend stack: NestJS with TypeScript on Node.js |
 | [0002](../adr/0002-modular-monolith-with-layered-feature-modules.md) | Architecture style: modular monolith with layered feature modules |
 | [0003](../adr/0003-mysql-with-typeorm-and-migrations.md) | MySQL with TypeORM, migrations only, raw SQL for selected queries |
+| [0004](../adr/0004-permission-policy-and-verification-workflow.md) | Permission policy (who may create, update, verify, delete each kind of data) and verification workflow |
