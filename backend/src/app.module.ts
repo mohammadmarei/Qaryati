@@ -3,7 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppConfigService } from './core/config/app-config.service';
 import { CoreModule } from './core/core.module';
 import { buildTypeOrmOptions } from './core/database/typeorm-options';
+import { AuthModule } from './modules/auth';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
+import { UsersModule } from './modules/users';
 
 // Entities not yet owned by a feature module. Each owner moves theirs into
 // src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
@@ -17,9 +19,6 @@ import { Governorate } from './governorates/governorate.entity';
 import { HistoricalEvent } from './historical-events/historical-event.entity';
 import { Landmark } from './landmarks/landmark.entity';
 import { PopulationRecord } from './population-records/population-record.entity';
-import { Role } from './roles/role.entity';
-import { User } from './users/user.entity';
-import { UserRole } from './user-roles/user-role.entity';
 import { VillageName } from './village-names/village-name.entity';
 import { VillageAgriculturalProduct } from './village-agricultural-products/village-agricultural-product.entity';
 
@@ -34,9 +33,6 @@ const entities = [
   HistoricalEvent,
   Landmark,
   PopulationRecord,
-  Role,
-  User,
-  UserRole,
   VillageName,
   VillageAgriculturalProduct,
 ];
@@ -52,6 +48,9 @@ const entities = [
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => buildTypeOrmOptions(config.database, entities),
     }),
+    // Auth first: its global guards (rate limit, then token) run before any other guard.
+    AuthModule,
+    UsersModule,
     SourcesProvenanceModule,
   ],
 })
