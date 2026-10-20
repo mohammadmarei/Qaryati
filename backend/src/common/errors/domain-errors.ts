@@ -32,6 +32,24 @@ export class ValidationFailedError extends DomainError {
   }
 }
 
+/** 401 — the caller is not authenticated (missing, invalid or expired credentials). */
+export class UnauthenticatedError extends DomainError {
+  readonly statusCode = 401;
+
+  constructor(message = 'Authentication required', code = 'UNAUTHORIZED') {
+    super(message, code);
+  }
+}
+
+/** 403 — the caller is authenticated but not allowed to do this. */
+export class ForbiddenError extends DomainError {
+  readonly statusCode = 403;
+
+  constructor(message = 'You are not allowed to perform this action', code = 'FORBIDDEN') {
+    super(message, code);
+  }
+}
+
 /** 404 — the requested resource does not exist. */
 export class NotFoundError extends DomainError {
   readonly statusCode = 404;

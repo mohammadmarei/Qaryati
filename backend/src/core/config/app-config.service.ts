@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AppConfig, AppSettings, DatabaseSettings, LoggingSettings } from './configuration';
+import type { AppConfig, AppSettings, AuthSettings, DatabaseSettings, HttpSecuritySettings, LoggingSettings } from './configuration';
 
 /**
  * Typed, read-only access to configuration. Feature modules inject this
@@ -20,6 +20,14 @@ export class AppConfigService {
 
   get logging(): LoggingSettings {
     return this.config.get('logging', { infer: true });
+  }
+
+  get auth(): AuthSettings {
+    return this.config.get('auth', { infer: true });
+  }
+
+  get http(): HttpSecuritySettings {
+    return this.config.get('http', { infer: true });
   }
 
   get isProduction(): boolean {

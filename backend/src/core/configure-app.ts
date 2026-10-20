@@ -25,6 +25,16 @@ export function configureApp(app: INestApplication): void {
   // Every endpoint is versioned under /api/v1.
   app.setGlobalPrefix(config.app.apiPrefix, { exclude: UNVERSIONED_ROUTES });
 
+  // Only listed front-end origins may call the API from a browser (CORS_ORIGINS).
+  // Tokens travel in the Authorization header, not cookies, so credentials stay off.
+  app.enableCors({
+    origin: config.http.corsOrigins,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-Request-Id'],
+    exposedHeaders: ['X-Request-Id'],
+    maxAge: 600,
+  });
+
   // Close connections cleanly when the container receives SIGTERM (docker stop).
   app.enableShutdownHooks();
 }

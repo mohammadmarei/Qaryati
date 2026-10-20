@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { plainToInstance, Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, MinLength, validateSync } from 'class-validator';
 
 export const NODE_ENVS = ['development', 'test', 'production'] as const;
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -11,7 +11,11 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 export const LOG_FORMATS = ['json', 'pretty'] as const;
 export type LogFormat = (typeof LOG_FORMATS)[number];
 
-const toBoolean = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.toLowerCase() === 'true' : value);
+// Reads the raw value: implicit conversion would already have turned the string "false" into `true`.
+const toBoolean = ({ obj, key, value }: { obj: Record<string, unknown>; key: string; value: unknown }) => {
+  const raw = obj[key];
+  return typeof raw === 'string' ? raw.trim().toLowerCase() === 'true' : value;
+};
 
 /**
  * Every environment variable the backend reads, with its rules.
@@ -59,6 +63,60 @@ export class EnvironmentVariables {
   @Transform(toBoolean)
   @IsBoolean()
   DB_LOGGING: boolean = false;
+
+  /** Apply pending migrations on startup (convenient for Docker; disable to run them manually). */
+  @Transform(toBoolean)
+  @IsBoolean()
+  DB_MIGRATIONS_RUN: boolean = true;
+
+  // --- Authentication -------------------------------------------------------
+
+  /** HMAC secret for signing access tokens. Long and random; never committed. */
+  @IsString()
+  @MinLength(32, { message: 'JWT_SECRET must be at least 32 characters' })
+  JWT_SECRET!: string;
+
+  /** Access-token lifetime in seconds. */
+  @IsInt()
+  @Min(60)
+  @Max(86400)
+  JWT_EXPIRES_IN: number = 3600;
+
+  /** Optional first administrator, created on startup only if no admin exists yet. */
+  @IsOptional()
+  @IsEmail()
+  INITIAL_ADMIN_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(12, { message: 'INITIAL_ADMIN_PASSWORD must be at least 12 characters' })
+  INITIAL_ADMIN_PASSWORD?: string;
+
+  // --- HTTP security ----------------------------------------------------------
+
+  /** Comma-separated browser origins allowed by CORS, e.g. http://localhost:5173 */
+  @IsOptional()
+  @IsString()
+  CORS_ORIGINS?: string;
+
+  @Transform(toBoolean)
+  @IsBoolean()
+  RATE_LIMIT_ENABLED: boolean = true;
+
+  /** Window for rate limiting, in seconds. */
+  @IsInt()
+  @Min(1)
+  RATE_LIMIT_TTL: number = 60;
+
+  /** Requests allowed per client and window, for the API in general. */
+  @IsInt()
+  @Min(1)
+  RATE_LIMIT_MAX: number = 300;
+
+  /** Stricter limit for login and registration (brute-force protection). */
+  @IsInt()
+  @Min(1)
+  AUTH_RATE_LIMIT_MAX: number = 10;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {

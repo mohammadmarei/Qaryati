@@ -1,5 +1,6 @@
 import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import type { DatabaseSettings } from '../config/configuration';
+import { MIGRATIONS } from './migrations';
 
 type EntityList = NonNullable<TypeOrmModuleOptions['entities']>;
 
@@ -24,6 +25,10 @@ export function buildTypeOrmOptions(db: DatabaseSettings, extraEntities: EntityL
     autoLoadEntities: true,
     // Schema changes go through migrations only (ADR-0003).
     synchronize: false,
+    migrations: MIGRATIONS,
+    // Pending migrations run at startup, each in its own transaction (DB_MIGRATIONS_RUN=false to skip).
+    migrationsRun: db.migrationsRun,
+    migrationsTransactionMode: 'each',
     logging: db.logging,
   };
 }
