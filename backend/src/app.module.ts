@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppConfigService } from './core/config/app-config.service';
 import { CoreModule } from './core/core.module';
 import { buildTypeOrmOptions } from './core/database/typeorm-options';
+import { AuditLogModule } from './modules/audit-log';
 import { AuthModule } from './modules/auth';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
@@ -12,7 +13,6 @@ import { UsersModule } from './modules/users';
 import { Village } from './villages/village.entity';
 import { VillageRelation } from './village-relations/village-relation.entity';
 import { AgriculturalProduct } from './agricultural-products/agricultural-product.entity';
-import { AuditLog } from './audit-logs/audit-log.entity';
 import { EconomicActivity } from './economic-activities/economic-activity.entity';
 import { Facility } from './facilities/facility.entity';
 import { Governorate } from './governorates/governorate.entity';
@@ -26,7 +26,6 @@ const entities = [
   Village,
   VillageRelation,
   AgriculturalProduct,
-  AuditLog,
   EconomicActivity,
   Facility,
   Governorate,
@@ -52,6 +51,7 @@ const entities = [
     AuthModule,
     UsersModule,
     SourcesProvenanceModule,
+    AuditLogModule,
   ],
 })
 export class AppModule {}
