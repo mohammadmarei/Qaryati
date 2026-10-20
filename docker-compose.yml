@@ -25,6 +25,10 @@ services:
       - --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql-data:/var/lib/mysql
+      # The team schema and demo data, loaded once when the volume is first created
+      # (in name order). To reload them: docker compose down -v && docker compose up -d
+      - "./qaryati schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro"
+      - "./qaryati_seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro"
     ports:
       # Bound to localhost only, for local DB tools; other containers use the internal network.
       - "127.0.0.1:${MYSQL_PORT:-3306}:3306"

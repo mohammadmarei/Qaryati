@@ -5,6 +5,7 @@ import type { Role } from '../sources-provenance';
 import { Role as RoleEntity } from './entities/role.entity';
 import { User } from './entities/user.entity';
 import { UserRole } from './entities/user-role.entity';
+import { dbNamesFor, toPolicyRole } from './role-names';
 
 export type UserSortField = 'email' | 'fullName' | 'createdAt';
 
@@ -82,8 +83,8 @@ export class UsersRepository {
     }
     if (filter.role) {
       qb.andWhere(
-        'EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.roles_id WHERE ur.users_id = u.id AND r.name = :role)',
-        { role: filter.role },
+        'EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.roles_id WHERE ur.users_id = u.id AND r.name IN (:...roleNames))',
+        { roleNames: dbNamesFor(filter.role) },
       );
     }
 
@@ -104,15 +105,24 @@ export class UsersRepository {
     return saved.id;
   }
 
-  /** Replaces the user's roles with exactly `roles`. */
+  /** Replaces the user's roles with exactly `roles` (policy names; database aliases are resolved). */
   async setRoles(userId: number, roles: readonly Role[], manager: EntityManager): Promise<void> {
-    const roleRows = await manager.getRepository(RoleEntity).findBy({ name: In([...roles]) });
-    if (roleRows.length !== roles.length) {
-      // Roles are seeded by migration; a mismatch means the database is not migrated.
-      throw new Error(`Unknown role(s) in database: expected ${roles.join(', ')}`);
-    }
+    const rows = await manager.getRepository(RoleEntity).findBy({ name: In(roles.flatMap(dbNamesFor)) });
+    const roleIds = roles.map((role) => {
+      // Prefer the policy spelling if both exist.
+      const match = dbNamesFor(role)
+        .map((name) => rows.find((r) => r.name.toLowerCase() === name))
+        .find(Boolean);
+      // Roles come from the schema/migrations; a missing one means the database is not set up.
+      if (!match) throw new Error(`Role "${role}" is missing from the roles table`);
+      return match.id;
+    });
     await manager.getRepository(UserRole).delete({ users_id: userId });
-    await manager.getRepository(UserRole).insert(roleRows.map((r) => ({ users_id: userId, roles_id: r.id })));
+    await manager.getRepository(UserRole).insert(roleIds.map((roles_id) => ({ users_id: userId, roles_id })));
+  }
+
+  async setPasswordHash(userId: number, passwordHash: string): Promise<void> {
+    await this.users().update({ id: userId }, { password_hash: passwordHash });
   }
 
   async setEnabled(userId: number, enabled: boolean, manager: EntityManager): Promise<void> {
@@ -129,8 +139,8 @@ export class UsersRepository {
          FROM users u
          JOIN user_roles ur ON ur.users_id = u.id
          JOIN roles r ON r.id = ur.roles_id
-        WHERE r.name = 'admin' AND u.is_enabled = 1 AND u.id <> ?`,
-      [excludeUserId],
+        WHERE r.name IN (?) AND u.is_enabled = 1 AND u.id <> ?`,
+      [dbNamesFor('admin'), excludeUserId],
     );
     return Number(rows[0]?.total ?? 0);
   }
@@ -142,7 +152,7 @@ export class UsersRepository {
   /** Loads role names for a batch of users with one query (no N+1). */
   private async withRoles(users: User[], manager?: EntityManager): Promise<UserAccount[]> {
     if (users.length === 0) return [];
-    const rows: { users_id: number; name: Role }[] = await (manager ?? this.dataSource.manager).query(
+    const rows: { users_id: number; name: string }[] = await (manager ?? this.dataSource.manager).query(
       `SELECT ur.users_id, r.name
          FROM user_roles ur
          JOIN roles r ON r.id = ur.roles_id
@@ -155,7 +165,14 @@ export class UsersRepository {
       email: u.email,
       fullName: u.full_name,
       enabled: Boolean(u.is_enabled),
-      roles: rows.filter((r) => Number(r.users_id) === u.id).map((r) => r.name),
+      roles: [
+        ...new Set(
+          rows
+            .filter((r) => Number(r.users_id) === u.id)
+            .map((r) => toPolicyRole(r.name))
+            .filter((r): r is Role => r !== undefined),
+        ),
+      ],
       createdAt: u.created_at,
     }));
   }

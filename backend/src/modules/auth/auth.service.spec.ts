@@ -1,4 +1,5 @@
 import { JwtService } from '@nestjs/jwt';
+import bcrypt from 'bcryptjs';
 import type { DataSource } from 'typeorm';
 import { FakeUsersRepository } from '../../../test/support/fake-users.repository';
 import type { AppConfigService } from '../../core/config/app-config.service';
@@ -54,5 +55,16 @@ describe('AuthService', () => {
 
     repo.rows.delete(user.id);
     await expect(auth.authenticate(accessToken)).rejects.toMatchObject({ code: 'INVALID_TOKEN' });
+  });
+
+  it('signs in seeded users with bcrypt hashes and upgrades them to scrypt', async () => {
+    const id = await repo.create({ email: 'seed@example.com', fullName: 'Seed', passwordHash: await bcrypt.hash('seeded-password', 4) });
+    await repo.setRoles(id, ['admin']);
+
+    const res = await auth.login({ email: 'seed@example.com', password: 'seeded-password' });
+    expect(res.user.roles).toEqual(['admin']);
+    expect(repo.rows.get(id)!.passwordHash).toMatch(/^scrypt\$16384\$/);
+
+    await expect(auth.login({ email: 'seed@example.com', password: 'seeded-password' })).resolves.toBeDefined();
   });
 });

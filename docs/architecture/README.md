@@ -390,7 +390,7 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 | Area | State on `main` |
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
-| Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. Migrations run at startup (`src/core/database/migrations`); only `users`, `roles`, `user_roles` have one so far, the other tables still need theirs |
+| Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. The team schema and demo data (`qaryati schema.sql`, `qaryati_seed.sql`) load when the MySQL volume is first created; TypeORM migrations (`src/core/database/migrations`) run at startup on top of it |
 | Feature modules, controllers, services | In progress. `sources-provenance` is the first module under `src/modules/`; the other entities still sit in one folder per table under `src/` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
 | Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |

@@ -40,7 +40,9 @@ export class AuthService {
     // Checked only after the password, so the account state is not revealed to someone guessing.
     if (!credentials.enabled) throw new ForbiddenError('This account has been disabled', 'ACCOUNT_DISABLED');
 
-    const { passwordHash: _, ...account } = credentials;
+    const { passwordHash, ...account } = credentials;
+    // Seeded bcrypt hashes are upgraded to scrypt the first time the password is known.
+    if (this.hasher.needsRehash(passwordHash)) await this.users.rehashPassword(account.id, dto.password);
     return this.issue(toUserResponse(account));
   }
 

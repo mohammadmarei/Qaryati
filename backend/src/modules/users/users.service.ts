@@ -52,6 +52,11 @@ export class UsersService {
     return this.users.findCredentialsByEmail(email.trim().toLowerCase());
   }
 
+  /** Replaces a stored hash with one made by the current algorithm (after a verified login). */
+  async rehashPassword(id: number, password: string): Promise<void> {
+    await this.users.setPasswordHash(id, await this.hasher.hash(password));
+  }
+
   async create(input: NewUser): Promise<UserResponse> {
     const email = input.email.trim().toLowerCase();
     // Hash outside the transaction: it is the slow part and needs no lock.
