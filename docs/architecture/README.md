@@ -390,11 +390,11 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 | Area | State on `main` |
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
-| Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL; migrations still to add |
+| Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. Migrations run at startup (`src/core/database/migrations`); only `users`, `roles`, `user_roles` have one so far, the other tables still need theirs |
 | Feature modules, controllers, services | In progress. `sources-provenance` is the first module under `src/modules/`; the other entities still sit in one folder per table under `src/` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
 | Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
-| Auth and roles | Planned (`feature/auth`) |
+| Auth, users and roles, CORS, rate limiting, first migration | Done (`feature/auth`, [ADR-0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md)) |
 | External geo provider | Planned (`feature/external-api`) |
 
 **Database:** MySQL 8.4 ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). Docker Compose,
@@ -414,7 +414,7 @@ The current one-folder-per-table structure maps onto the target modules like thi
 | `agricultural-products`, `village-agricultural-products`, `economic-activities`, `facilities` | `economy-facilities` |
 | `sources`, `verification` | `sources-provenance` (moved; the old paths re-export the entities until nothing imports them) |
 | `audit-logs` | `audit-log` |
-| `users`, `roles`, `user-roles` | `users` (used by `auth`) |
+| `users`, `roles`, `user-roles` | `users` (moved; used by `auth`) |
 | `health` | `core` |
 
 Each owner moves their folders when they start their branch. That way the move happens once, in the
@@ -429,3 +429,4 @@ everyone.
 | [0002](../adr/0002-modular-monolith-with-layered-feature-modules.md) | Architecture style: modular monolith with layered feature modules |
 | [0003](../adr/0003-mysql-with-typeorm-and-migrations.md) | MySQL with TypeORM, migrations only, raw SQL for selected queries |
 | [0004](../adr/0004-permission-policy-and-verification-workflow.md) | Permission policy (who may create, update, verify, delete each kind of data) and verification workflow |
+| [0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md) | Authentication: JWT access tokens, scrypt password hashing, rate limiting, CORS |
