@@ -4,8 +4,13 @@ Base URL: `/api/v1`. Errors use the single error format (architecture document, 
 Who may call each endpoint comes from the permission policy
 ([ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)).
 
-**Authentication:** write endpoints need a signed-in user. Without one the API returns
-`401 UNAUTHORIZED`. If the user's role does not allow the action, it returns `403 FORBIDDEN`.
+**Authentication:** write endpoints need a signed-in user, sent as `Authorization: Bearer <token>`
+(the token comes from `POST /auth/login`). Without one the API returns `401 UNAUTHORIZED`. If the
+user's role does not allow the action, it returns `403 FORBIDDEN`.
+
+**History:** every create, update and delete of a source, and every review decision, is written to the
+audit log in the same transaction ([Audit log API](audit-log.md)). The history of source 12 is
+`GET /audit-logs?entityType=source&entityId=12` (reviewer or admin).
 
 ## Endpoints
 
@@ -33,7 +38,7 @@ Returns the policy so clients can hide actions a role cannot perform.
 {
   "roles": ["admin", "editor", "reviewer", "contributor"],
   "actions": ["create", "update", "delete", "verify", "read"],
-  "resources": ["village", "village-name", "…", "source", "verification", "user"],
+  "resources": ["village", "village-name", "…", "source", "verification", "user", "audit-log"],
   "matrix": {
     "source": {
       "create": ["contributor", "editor", "admin"],

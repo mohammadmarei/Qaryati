@@ -151,6 +151,12 @@ ask it whether a source exists and register their records for verification
 that they exist. So provenance has no reason to look up a village or a landmark itself, and no cycle
 appears.
 
+The **permission layer** (`sources-provenance/permissions`: the policy, `@RequirePermission` and its
+guard) depends only on `core` and `common`, and every module may use it like the auth guards. Modules
+that `sources-provenance` itself depends on, such as `audit-log`, import it from
+`sources-provenance/permissions` and not from the module's main index, so no cycle appears there
+either.
+
 ### 4.1 Responsibilities and ownership
 
 | Module | Responsibility | Tables (current entities) | Branch |
@@ -391,10 +397,11 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
 | Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. The team schema and demo data (`qaryati schema.sql`, `qaryati_seed.sql`) load when the MySQL volume is first created; TypeORM migrations (`src/core/database/migrations`) run at startup on top of it |
-| Feature modules, controllers, services | In progress. `sources-provenance` is the first module under `src/modules/`; the other entities still sit in one folder per table under `src/` |
+| Feature modules, controllers, services | In progress. `src/modules/` holds `sources-provenance`, `audit-log`, `auth` and `users`; the other entities still sit in one folder per table under `src/` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
 | Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
 | Auth, users and roles, CORS, rate limiting, first migration | Done (`feature/auth`, [ADR-0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md)) |
+| Audit log (who changed what, when), written in the same transaction; recorded for sources and review decisions | Done (`feature/audit-log`, [ADR-0006](../adr/0006-audit-log-in-the-same-transaction.md)); content modules add their calls as they are built |
 | External geo provider | Planned (`feature/external-api`) |
 
 **Database:** MySQL 8.4 ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). Docker Compose,
@@ -413,7 +420,7 @@ The current one-folder-per-table structure maps onto the target modules like thi
 | `historical-events`, `landmarks` | `history-heritage` |
 | `agricultural-products`, `village-agricultural-products`, `economic-activities`, `facilities` | `economy-facilities` |
 | `sources`, `verification` | `sources-provenance` (moved; the old paths re-export the entities until nothing imports them) |
-| `audit-logs` | `audit-log` |
+| `audit-logs` | `audit-log` (moved; the old path re-exports the entity) |
 | `users`, `roles`, `user-roles` | `users` (moved; used by `auth`) |
 | `health` | `core` |
 
@@ -427,6 +434,7 @@ everyone.
 |---|---|
 | [0001](../adr/0001-backend-stack-nestjs-typescript.md) | Backend stack: NestJS with TypeScript on Node.js |
 | [0002](../adr/0002-modular-monolith-with-layered-feature-modules.md) | Architecture style: modular monolith with layered feature modules |
-| [0003](../adr/0003-mysql-with-typeorm-and-migrations.md) | MySQL with TypeORM, migrations only, raw SQL for selected queries |
+| [0003](../adr/0003-mysql-with-typeorm-and-migrations.md) | MySQL with TypeORM, a base schema script plus migrations, raw SQL for selected queries |
 | [0004](../adr/0004-permission-policy-and-verification-workflow.md) | Permission policy (who may create, update, verify, delete each kind of data) and verification workflow |
 | [0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md) | Authentication: JWT access tokens, scrypt password hashing, rate limiting, CORS |
+| [0006](../adr/0006-audit-log-in-the-same-transaction.md) | Audit log: written in the same transaction, changed fields only, secrets redacted, read-only API |
