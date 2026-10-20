@@ -1,4 +1,4 @@
-# 0003. MySQL with TypeORM, migrations only, raw SQL for selected queries
+# 0003. MySQL with TypeORM, a base schema script plus migrations, raw SQL for selected queries
 
 ## Context
 
@@ -22,9 +22,10 @@ The team has decided on **MySQL**. The code on `main` is aligned with that decis
 
 - `app.module.ts` uses `type: 'mysql'` with the `mysql2` driver, and the 17 entities use MySQL
   column types.
-- `docker-compose.yml` runs **MySQL 8.4** with `utf8mb4` / `utf8mb4_unicode_ci`, and passes the
-  backend the variables it reads (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`,
-  `DB_DATABASE`).
+- `docker-compose.yml` runs **MySQL 8.4** with `utf8mb4`, and passes the backend the variables it
+  reads (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE`).
+- The team's base schema (`qaryati schema.sql`) and demo data (`qaryati_seed.sql`) are mounted into
+  the MySQL container and load when its data volume is created for the first time.
 
 ## Options considered
 
@@ -43,20 +44,23 @@ ORM:
 
 Schema management:
 
-1. **Versioned migrations**, with `synchronize: false` in every environment
-2. `synchronize: true` (the ORM changes the schema automatically at startup)
+1. **Versioned migrations only**, with `synchronize: false` in every environment
+2. **A base schema script for the starting tables, then versioned migrations** for every later change
+3. `synchronize: true` (the ORM changes the schema automatically at startup)
 
 ## Decision
 
-- **Database: MySQL 8.4** with the InnoDB engine, character set **`utf8mb4`** and collation
-  **`utf8mb4_unicode_ci`** (set on the server in Docker), so Arabic and English text is stored
-  correctly and English comparisons
-  ignore case.
+- **Database: MySQL 8.4** with the InnoDB engine and character set **`utf8mb4`**, so Arabic and
+  English text is stored correctly. The tables in the base schema use the MySQL 8 default collation
+  **`utf8mb4_0900_ai_ci`** (the server default in Docker is `utf8mb4_unicode_ci`, which only applies to
+  tables created without an explicit collation). Both make English comparisons ignore case.
 - **ORM: TypeORM** through `@nestjs/typeorm`. Connection settings come from environment variables
   through `ConfigService`.
-- **Schema changes only through versioned TypeORM migrations**, which are committed and reviewed.
-  `synchronize` stays `false` everywhere (it already is). Seed and demo data are loaded by a separate
-  seed script, never by migrations.
+- **The starting tables come from the team's base schema script** (`qaryati schema.sql`), which
+  MySQL runs when a new database volume is created. **Every change after that goes through versioned
+  TypeORM migrations** (`src/core/database/migrations`), which are committed, reviewed and run at
+  startup (`DB_MIGRATIONS_RUN`, each migration in its own transaction). `synchronize` stays `false`
+  everywhere. Demo data comes from the seed script (`qaryati_seed.sql`), never from migrations.
 - **Raw SQL** is used deliberately, inside repositories, for:
   - village **search** (FULLTEXT matching across `village` and `village_name`, ranking, pagination in
     one query);
@@ -103,12 +107,16 @@ Why TypeORM:
   ownership of the schema is less natural. **MikroORM** has a strong unit-of-work model, but the team
   has no experience with it.
 
-Why migrations and not `synchronize`:
+Why a base schema script plus migrations, and not `synchronize`:
 
 - `synchronize` can silently **drop columns and data** when an entity changes, and it leaves no record
   of what changed. That conflicts with the brief's emphasis on change history and data integrity.
 - Migrations make schema changes reviewable in pull requests, reproducible in Docker, and identical in
   development, test and production-like environments.
+- The base schema was written by the team as one SQL file before the backend existed, and the seed
+  data depends on it. Loading it as is keeps one source of truth for the starting tables, instead of
+  translating it into a large first migration. The cost is that the base script only runs on a new
+  volume, so **after the first load the script is not edited**: every change is a new migration.
 
 ## Consequences
 
@@ -119,22 +127,25 @@ Why migrations and not `synchronize`:
   - **DDL is not transactional in MySQL.** A migration that fails halfway can leave the schema
     partly changed. We keep migrations **small (one change each)** and run them on a fresh database in
     the test pipeline before merging.
-  - **Arabic search needs normalisation.** We tested `utf8mb4_unicode_ci`. An exact comparison
-    (`=`) ignores diacritics: `بتير` finds `بِتّير`. But `LIKE` and `FULLTEXT` do **not** ignore
-    them, and alef forms are never unified (`ارطاس` does not find `أرطاس`). Search therefore uses a
-    **normalised name column** (diacritics and tatweel removed, alef forms unified). The application
-    fills it when a name is saved, and it is covered by the FULLTEXT index.
+  - **Arabic search needs normalisation.** We tested both collations on MySQL 8. With
+    `utf8mb4_0900_ai_ci` (used by the schema tables), Arabic diacritics are **not** ignored, even
+    in an exact comparison (`بتير` does not find `بِتّير`). With `utf8mb4_unicode_ci`, only `=`
+    ignores them; `LIKE` and `FULLTEXT` do not. In both, alef forms are never unified (`ارطاس` does
+    not find `أرطاس`). Search therefore uses a **normalised name column** (diacritics and tatweel
+    removed, alef forms unified). The application fills it when a name is saved, and it is covered by
+    the FULLTEXT index.
   - The `ngram` parser indexes 2-character tokens (MySQL default `ngram_token_size = 2`). One-letter
     searches are not supported and are rejected by validation.
   - Raw SQL is not checked by the TypeScript compiler. Every raw query must be covered by an
     integration test against a real MySQL database (from `feature/testing`).
   - Every schema change needs a migration, which is slower than `synchronize` at the start. We accept
     this for safety and traceability.
+  - A database created from the base script plus migrations must match the entities. Because the
+    script is SQL and the entities are TypeScript, a mismatch is not caught by the compiler; the
+    integration tests against a real MySQL database catch it.
 - **Follow-up:**
-  - **`feature/core-config`:** validate the `DB_*` variables at startup, so a missing value fails
-    fast with a clear message.
-  - **`feature/database-schema`:** create the first migration from the current entities; add the
-    `CHECK` constraints and the functional unique index for the preferred name.
+  - **Migrations:** add the `CHECK` constraints, the functional unique index for the preferred name,
+    and a unique index on `verification (entity_type, entity_id)`.
   - **`feature/villages`:** add the normalised name column, the FULLTEXT `ngram` index and the raw
     search query.
   - **`feature/performance`:** capture `EXPLAIN ANALYZE` before and after each optimisation for the

@@ -1,5 +1,7 @@
-import { ForbiddenException } from '@nestjs/common';
-import { BusinessRuleError, NotFoundError } from '../../../common';
+import 'reflect-metadata';
+import type { DataSource } from 'typeorm';
+import type { AuditLogService } from '../../audit-log';
+import { BusinessRuleError, ForbiddenError, NotFoundError } from '../../../common';
 import type { Verification } from '../entities/verification.entity';
 import { VerificationService } from './verification.service';
 import type { VerificationsRepository } from './verifications.repository';
@@ -11,6 +13,8 @@ function row(fields: Partial<Verification>): Verification {
 describe('VerificationService', () => {
   let repo: jest.Mocked<VerificationsRepository>;
   let service: VerificationService;
+  let audit: jest.Mocked<AuditLogService>;
+  const manager = { tx: true };
 
   beforeEach(() => {
     repo = {
@@ -22,7 +26,9 @@ describe('VerificationService', () => {
       create: jest.fn((fields: Partial<Verification>) => row({ id: 0, ...fields })),
       deleteFor: jest.fn(),
     } as unknown as jest.Mocked<VerificationsRepository>;
-    service = new VerificationService(repo);
+    audit = { record: jest.fn() } as unknown as jest.Mocked<AuditLogService>;
+    const dataSource = { transaction: jest.fn((fn: (m: unknown) => unknown) => fn(manager)) } as unknown as DataSource;
+    service = new VerificationService(dataSource, repo, audit);
   });
 
   describe('request', () => {
@@ -67,6 +73,32 @@ describe('VerificationService', () => {
       expect(res.verifiedAt).not.toBeNull();
     });
 
+    it('saves the decision and its audit entry in one transaction', async () => {
+      repo.findById.mockResolvedValue(row({ status: 'pending' }));
+      await service.decide(1, { status: 'verified' }, reviewer);
+      expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'verified' }), manager);
+      expect(audit.record).toHaveBeenCalledWith(
+        {
+          entityType: 'source',
+          entityId: 10,
+          action: 'verify',
+          before: { status: 'pending', notes: null },
+          after: { status: 'verified', notes: null },
+          userId: 5,
+        },
+        manager,
+      );
+    });
+
+    it('records a rejection with its reason', async () => {
+      repo.findById.mockResolvedValue(row({ status: 'pending' }));
+      await service.decide(1, { status: 'rejected', notes: 'Page number is wrong' }, reviewer);
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'reject', after: { status: 'rejected', notes: 'Page number is wrong' } }),
+        manager,
+      );
+    });
+
     it('stores the reason when rejecting', async () => {
       repo.findById.mockResolvedValue(row({ status: 'pending' }));
       const res = await service.decide(1, { status: 'rejected', notes: 'Page number is wrong' }, reviewer);
@@ -79,11 +111,12 @@ describe('VerificationService', () => {
         code: 'VERIFICATION_NOT_PENDING',
       });
       await expect(service.decide(1, { status: 'rejected', notes: 'x' }, reviewer)).rejects.toBeInstanceOf(BusinessRuleError);
+      expect(audit.record).not.toHaveBeenCalled();
     });
 
     it('applies the per-resource rule, not only the generic one', async () => {
       repo.findById.mockResolvedValue(row({ status: 'pending' }));
-      await expect(service.decide(1, { status: 'verified' }, { id: 9, roles: ['editor'] })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.decide(1, { status: 'verified' }, { id: 9, roles: ['editor'] })).rejects.toBeInstanceOf(ForbiddenError);
     });
 
     it('returns 404 for an unknown id', async () => {

@@ -47,3 +47,11 @@ describe('permission policy', () => {
     expect(can(['admin'], 'source', 'read')).toBe(false);
   });
 });
+
+describe('audit-log permissions', () => {
+  it('lets reviewers and admins read the change history, nobody write it', () => {
+    expect(allowedRoles('audit-log', 'read')).toEqual(['reviewer', 'admin']);
+    expect(can(['editor'], 'audit-log', 'read')).toBe(false);
+    for (const action of ['create', 'update', 'delete'] as const) expect(allowedRoles('audit-log', action)).toEqual([]);
+  });
+});

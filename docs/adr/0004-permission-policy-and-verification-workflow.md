@@ -39,6 +39,7 @@ How review works:
 | Sources | contributor, editor, admin | editor, admin | reviewer, admin | admin |
 | Verification queue | — (records enter automatically) | — | reviewer, admin (decide) | — |
 | Users and roles | admin | admin | — | admin |
+| Audit log ([ADR-0006](0006-audit-log-in-the-same-transaction.md)) | — (written automatically) | — | — | — (read: reviewer, admin) |
 
 - **Reading published data needs no permission.** The verification queue is readable by every
   signed-in role.
@@ -103,21 +104,20 @@ create / change ──▶ pending ──verify──▶ verified
   changes, and provenance cannot be lost by deleting a cited source. Other modules get
   `@RequirePermission`, `SourcesService.assertExists` and `VerificationService` ready to use.
 - **Negative / trade-offs:**
-  - Until `feature/auth` is merged, nobody can call the write endpoints: they correctly return `401`.
-    Tests simulate the auth guard with the agreed `request.user` contract.
+  - The permissions guard depends on the auth guard running first. `feature/auth` registers its JWT
+    guard globally, so this holds for every endpoint. The module's tests simulate the auth guard with
+    the agreed `request.user` contract, so they do not need real tokens.
   - No "edit your own record" for contributors until the schema tracks `created_by`.
   - The citation check and the delete are not atomic with inserts happening in other modules at the
     same moment. A citation added during the delete would be set to `NULL` by the foreign key. We
     accept this for an admin-only, rare operation.
-  - `verification` has no unique index on (`entity_type`, `entity_id`). The service keeps one row per
-    record, and a unique index in the first migration would enforce it in the database.
+  - `verification` has no unique index on (`entity_type`, `entity_id`) in the team schema. The service
+    keeps one row per record, and a unique index would enforce it in the database too.
 - **Follow-up:**
-  - **`feature/auth`:** set `request.user` as `AuthenticatedUser`, and run the JWT guard before
-    `PermissionsGuard` (globally, or with `@UseGuards(JwtAuthGuard)`).
-  - **`feature/database-schema`:** in the first migration, add a unique index on
-    `verification (entity_type, entity_id)`.
+  - **Migrations:** add a unique index on `verification (entity_type, entity_id)`.
   - **Content modules:** use `@RequirePermission` on write endpoints, call `SourcesService.assertExists`
     before linking a source, and call `VerificationService` in their transactions.
-  - **`feature/audit-log`:** record who changed what inside the same transactions.
+  - **`feature/audit-log`:** record who changed what inside the same transactions (done:
+    [ADR-0006](0006-audit-log-in-the-same-transaction.md) — sources and review decisions are logged).
   - **`feature/sources-provenance` (next step):** the strategy for conflicting or incomplete data, such
     as two sources giving different population figures for the same year.

@@ -1,5 +1,6 @@
-import { ForbiddenException, Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import { Injectable, type CanActivate, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ForbiddenError, UnauthenticatedError } from '../../../common';
 import { RequestContext } from '../../../core/context/request-context';
 import { getAuthenticatedUser, type RequestWithUser } from './authenticated-user';
 import { can } from './permission-policy';
@@ -24,12 +25,12 @@ export class PermissionsGuard implements CanActivate {
     if (!required) return true;
 
     const user = getAuthenticatedUser(context.switchToHttp().getRequest<RequestWithUser>());
-    if (!user) throw new UnauthorizedException('Authentication required');
+    if (!user) throw new UnauthenticatedError();
 
     RequestContext.setUserId(user.id);
 
     if (!can(user.roles, required.resource, required.action)) {
-      throw new ForbiddenException(`Your role does not allow ${required.action} on ${required.resource}`);
+      throw new ForbiddenError(`Your role does not allow ${required.action} on ${required.resource}`);
     }
     return true;
   }

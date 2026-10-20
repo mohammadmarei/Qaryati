@@ -7,10 +7,12 @@ Advanced Software Project
 - Architecture Decision Records (ADRs)
   - [ADR-0001 — Backend stack: NestJS with TypeScript](docs/adr/0001-backend-stack-nestjs-typescript.md)
   - [ADR-0002 — Modular monolith with layered feature modules](docs/adr/0002-modular-monolith-with-layered-feature-modules.md)
-  - [ADR-0003 — MySQL with TypeORM, migrations only, raw SQL for selected queries](docs/adr/0003-mysql-with-typeorm-and-migrations.md)
+  - [ADR-0003 — MySQL with TypeORM, a base schema script plus migrations, raw SQL for selected queries](docs/adr/0003-mysql-with-typeorm-and-migrations.md)
   - [ADR-0004 — Permission policy and verification workflow](docs/adr/0004-permission-policy-and-verification-workflow.md)
+  - [ADR-0006 — Audit log written in the same transaction](docs/adr/0006-audit-log-in-the-same-transaction.md)
 - API reference
   - [Sources, verification and permissions](docs/api/sources-provenance.md)
+  - [Audit log](docs/api/audit-log.md)
 
 ## Running with Docker
 

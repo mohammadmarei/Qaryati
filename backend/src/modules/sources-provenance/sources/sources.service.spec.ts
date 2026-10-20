@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { DataSource } from 'typeorm';
+import type { AuditLogService } from '../../audit-log';
 import { ConflictError, NotFoundError, ValidationFailedError } from '../../../common';
 import type { Source } from '../entities/source.entity';
 import type { VerificationService } from '../verification/verification.service';
@@ -39,6 +40,7 @@ const noUsage = {
 describe('SourcesService', () => {
   let repo: jest.Mocked<SourcesRepository>;
   let verification: jest.Mocked<VerificationService>;
+  let audit: jest.Mocked<AuditLogService>;
   let service: SourcesService;
   const manager = { tx: true };
 
@@ -60,7 +62,8 @@ describe('SourcesService', () => {
       summariesFor: jest.fn(async () => new Map()),
     } as unknown as jest.Mocked<VerificationService>;
     const dataSource = { transaction: jest.fn((fn: (m: unknown) => unknown) => fn(manager)) } as unknown as DataSource;
-    service = new SourcesService(dataSource, repo, verification);
+    audit = { record: jest.fn() } as unknown as jest.Mocked<AuditLogService>;
+    service = new SourcesService(dataSource, repo, verification, audit);
   });
 
   describe('create', () => {
@@ -70,6 +73,20 @@ describe('SourcesService', () => {
       await service.create(dto);
       expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ title: 'Census of Palestine 1931', source_type: 'census', author: 'E. Mills' }), manager);
       expect(verification.request).toHaveBeenCalledWith('source', 42, manager);
+    });
+
+    it('records the new source in the audit log in the same transaction', async () => {
+      await service.create(dto);
+      expect(audit.record).toHaveBeenCalledWith(
+        { entityType: 'source', entityId: 42, action: 'create', after: expect.objectContaining({ title: 'Census of Palestine 1931' }) },
+        manager,
+      );
+    });
+
+    it('writes no audit entry when the source is rejected', async () => {
+      repo.findDuplicate.mockResolvedValue(source({ id: 7 }));
+      await expect(service.create(dto)).rejects.toBeInstanceOf(ConflictError);
+      expect(audit.record).not.toHaveBeenCalled();
     });
 
     it('requires an author or an organization', async () => {
@@ -96,6 +113,15 @@ describe('SourcesService', () => {
       expect(verification.markChanged).toHaveBeenCalledWith('source', 1, manager);
     });
 
+    it('gives the audit log the source before and after the change', async () => {
+      await service.update(1, { reference: 'Jerusalem, 1945, p. 23' });
+      const [change, tx] = audit.record.mock.calls[0];
+      expect(tx).toBe(manager);
+      expect(change).toMatchObject({ entityType: 'source', entityId: 1, action: 'update' });
+      expect(change.before).toMatchObject({ reference: null });
+      expect(change.after).toMatchObject({ reference: 'Jerusalem, 1945, p. 23' });
+    });
+
     it('does not allow removing both author and organization', async () => {
       await expect(service.update(1, { organization: null })).rejects.toBeInstanceOf(ValidationFailedError);
     });
@@ -116,6 +142,10 @@ describe('SourcesService', () => {
       await service.remove(1);
       expect(verification.remove).toHaveBeenCalledWith('source', 1, manager);
       expect(repo.delete).toHaveBeenCalledWith(1, manager);
+      expect(audit.record).toHaveBeenCalledWith(
+        { entityType: 'source', entityId: 1, action: 'delete', before: expect.objectContaining({ title: 'Village Statistics, 1945' }) },
+        manager,
+      );
     });
 
     it('refuses to delete a source that is still cited, and says where', async () => {
@@ -128,6 +158,7 @@ describe('SourcesService', () => {
         { field: 'landmark', messages: ['1 record(s) cite this source'] },
       ]);
       expect(repo.delete).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 
