@@ -3,7 +3,7 @@ import {
   Entity, PrimaryGeneratedColumn, Column, Index,
   ManyToOne, JoinColumn,
 } from 'typeorm';
-import { User } from '../../../users/user.entity';
+import { User } from '../../users/entities/user.entity';
 
 @Entity('verification')
 @Index('idx_ver_entity', ['entity_type', 'entity_id'])

@@ -2,8 +2,8 @@
 import {
   Entity, PrimaryColumn, Index, ManyToOne, JoinColumn,
 } from 'typeorm';
-import { User } from '../users/user.entity';
-import { Role } from '../roles/role.entity';
+import { User } from './user.entity';
+import { Role } from './role.entity';
 
 @Entity('user_roles')
 @Index('fk_user_roles_role', ['roles_id'])

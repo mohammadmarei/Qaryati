@@ -3,7 +3,7 @@ import {
   Entity, PrimaryGeneratedColumn, Column, Index,
   ManyToOne, JoinColumn,
 } from 'typeorm';
-import { User } from '../users/user.entity';
+import { User } from '../modules/users/entities/user.entity';
 
 @Entity('audit_logs')
 @Index('idx_audit_entity', ['entity_type', 'entity_id'])
