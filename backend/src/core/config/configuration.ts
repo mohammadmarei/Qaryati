@@ -15,6 +15,25 @@ export interface DatabaseSettings {
   password: string;
   database: string;
   logging: boolean;
+  migrationsRun: boolean;
+}
+
+export interface AuthSettings {
+  jwtSecret: string;
+  jwtExpiresInSeconds: number;
+  issuer: string;
+  audience: string;
+  initialAdmin?: { email: string; password: string };
+}
+
+export interface HttpSecuritySettings {
+  corsOrigins: string[];
+  rateLimit: {
+    enabled: boolean;
+    ttlMs: number;
+    limit: number;
+    authLimit: number;
+  };
 }
 
 export interface LoggingSettings {
@@ -26,7 +45,15 @@ export interface AppConfig {
   app: AppSettings;
   database: DatabaseSettings;
   logging: LoggingSettings;
+  auth: AuthSettings;
+  http: HttpSecuritySettings;
 }
+
+const splitList = (value: string): string[] =>
+  value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 /**
  * Builds the typed configuration from the validated environment.
@@ -51,10 +78,31 @@ export function buildConfig(raw: Record<string, unknown>): AppConfig {
       password: env.DB_PASSWORD,
       database: env.DB_DATABASE,
       logging: env.DB_LOGGING,
+      migrationsRun: env.DB_MIGRATIONS_RUN,
     },
     logging: {
       level: env.LOG_LEVEL ?? (isProduction ? 'info' : isTest ? 'warn' : 'debug'),
       format: env.LOG_FORMAT ?? (isProduction ? 'json' : 'pretty'),
+    },
+    auth: {
+      jwtSecret: env.JWT_SECRET,
+      jwtExpiresInSeconds: env.JWT_EXPIRES_IN,
+      issuer: 'qaryati',
+      audience: 'qaryati-api',
+      initialAdmin:
+        env.INITIAL_ADMIN_EMAIL && env.INITIAL_ADMIN_PASSWORD
+          ? { email: env.INITIAL_ADMIN_EMAIL.toLowerCase(), password: env.INITIAL_ADMIN_PASSWORD }
+          : undefined,
+    },
+    http: {
+      // No origins by default in production: browsers are blocked unless explicitly allowed.
+      corsOrigins: splitList(env.CORS_ORIGINS ?? (isProduction ? '' : 'http://localhost:5173,http://localhost:8080')),
+      rateLimit: {
+        enabled: env.RATE_LIMIT_ENABLED,
+        ttlMs: env.RATE_LIMIT_TTL * 1000,
+        limit: env.RATE_LIMIT_MAX,
+        authLimit: env.AUTH_RATE_LIMIT_MAX,
+      },
     },
   };
 }

@@ -5,6 +5,7 @@ const base = {
   DB_USERNAME: 'qaryati',
   DB_PASSWORD: 's3cretValue',
   DB_DATABASE: 'qaryati',
+  JWT_SECRET: 'x'.repeat(40),
 };
 
 describe('buildConfig', () => {
@@ -22,6 +23,23 @@ describe('buildConfig', () => {
     expect(config.app.port).toBe(8080);
     expect(config.database.port).toBe(3307);
     expect(config.database.logging).toBe(true);
+    expect(buildConfig({ ...base, DB_LOGGING: 'false' }).database.logging).toBe(false);
+  });
+
+  it('builds auth and HTTP security settings', () => {
+    const config = buildConfig({ ...base, JWT_EXPIRES_IN: '900', CORS_ORIGINS: 'https://a.ps, https://b.ps', RATE_LIMIT_ENABLED: 'false' });
+
+    expect(config.auth).toMatchObject({ jwtExpiresInSeconds: 900, initialAdmin: undefined });
+    expect(config.http.corsOrigins).toEqual(['https://a.ps', 'https://b.ps']);
+    expect(config.http.rateLimit.enabled).toBe(false);
+  });
+
+  it('allows no CORS origins by default in production', () => {
+    expect(buildConfig({ ...base, NODE_ENV: 'production' }).http.corsOrigins).toEqual([]);
+  });
+
+  it('rejects a short JWT secret', () => {
+    expect(() => buildConfig({ ...base, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET must be at least 32 characters/);
   });
 
   it('uses JSON logs at info level in production', () => {

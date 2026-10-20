@@ -96,7 +96,7 @@ describe('Core platform (e2e)', () => {
     expect(reused.headers['x-request-id']).toBe('trace-42');
 
     const unsafe = await request(app.getHttpServer()).get('/api/v1/things').set('X-Request-Id', 'bad id with spaces');
-    expect(unsafe.headers['x-request-id']).not.toContain('bad');
+    expect(unsafe.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('returns field-level validation errors in the single error format', async () => {
