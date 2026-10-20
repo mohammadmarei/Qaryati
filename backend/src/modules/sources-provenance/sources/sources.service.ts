@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { AuditLogService } from '../../audit-log';
 import { ConflictError, NotFoundError, parseSort, toPaginated, ValidationFailedError, type Paginated } from '../../../common';
 import type { Source } from '../entities/source.entity';
 import { VerificationService } from '../verification/verification.service';
@@ -30,7 +31,8 @@ const COLUMNS = {
  * - a source names who produced it: an author, an organization, or both;
  * - the same work is not registered twice (title + date + author/organization);
  * - every new or changed source goes to the review queue;
- * - a source that is still cited cannot be deleted.
+ * - a source that is still cited cannot be deleted;
+ * - every create, update and delete is written to the audit log in the same transaction.
  */
 @Injectable()
 export class SourcesService {
@@ -40,6 +42,7 @@ export class SourcesService {
     private readonly dataSource: DataSource,
     private readonly sources: SourcesRepository,
     private readonly verification: VerificationService,
+    private readonly audit: AuditLogService,
   ) {}
 
   async list(query: ListSourcesQueryDto): Promise<Paginated<SourceResponse>> {
@@ -80,6 +83,7 @@ export class SourcesService {
     const saved = await this.dataSource.transaction(async (manager) => {
       const created = await this.sources.save(source, manager);
       await this.verification.request('source', created.id, manager);
+      await this.audit.record({ entityType: 'source', entityId: created.id, action: 'create', after: created }, manager);
       return created;
     });
 
@@ -89,12 +93,14 @@ export class SourcesService {
 
   async update(id: number, dto: UpdateSourceDto): Promise<SourceResponse> {
     const source = await this.findOrFail(id);
+    const before = { ...source };
     applyChanges(source, dto);
     await this.checkRules(source, id);
 
     await this.dataSource.transaction(async (manager) => {
       await this.sources.save(source, manager);
       await this.verification.markChanged('source', id, manager);
+      await this.audit.record({ entityType: 'source', entityId: id, action: 'update', before, after: source }, manager);
     });
 
     this.logger.log({ msg: 'Source updated', sourceId: id, fields: Object.keys(dto) });
@@ -102,7 +108,7 @@ export class SourcesService {
   }
 
   async remove(id: number): Promise<void> {
-    await this.findOrFail(id);
+    const source = await this.findOrFail(id);
 
     await this.dataSource.transaction(async (manager) => {
       const usedBy = await this.sources.countReferences(id, manager);
@@ -117,6 +123,7 @@ export class SourcesService {
       }
       await this.verification.remove('source', id, manager);
       await this.sources.delete(id, manager);
+      await this.audit.record({ entityType: 'source', entityId: id, action: 'delete', before: source }, manager);
     });
 
     this.logger.log({ msg: 'Source deleted', sourceId: id });

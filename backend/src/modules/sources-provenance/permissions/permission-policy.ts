@@ -33,7 +33,7 @@ export const CONTENT_RESOURCES = [
 ] as const;
 export type ContentResource = (typeof CONTENT_RESOURCES)[number];
 
-export const RESOURCES = [...CONTENT_RESOURCES, 'verification', 'user'] as const;
+export const RESOURCES = [...CONTENT_RESOURCES, 'verification', 'user', 'audit-log'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 type Rule = Partial<Record<Action, readonly Role[]>>;
@@ -64,6 +64,11 @@ export const PERMISSION_MATRIX: Readonly<Record<Resource, Rule>> = {
     create: ['admin'],
     update: ['admin'],
     delete: ['admin'],
+  },
+  // The change history (ADR-0006): reviewers need it to check what changed
+  // before they verify; nobody may write it through the API.
+  'audit-log': {
+    read: ['reviewer', 'admin'],
   },
 };
 

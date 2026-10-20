@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
-import { BusinessRuleError, NotFoundError, parseSort, toPaginated, type Paginated } from '../../../common';
+import { Injectable, Logger } from '@nestjs/common';
+import { DataSource, type EntityManager } from 'typeorm';
+import { AuditLogService } from '../../audit-log';
+import { BusinessRuleError, ForbiddenError, NotFoundError, parseSort, toPaginated, type Paginated } from '../../../common';
 import type { Verification } from '../entities/verification.entity';
 import type { AuthenticatedUser } from '../permissions/authenticated-user';
 import { can, type ContentResource } from '../permissions/permission-policy';
@@ -20,13 +21,18 @@ import { VerificationsRepository } from './verifications.repository';
  * Content modules call `request`, `markChanged` and `remove` inside their own
  * transactions, for records they have already checked exist; this module
  * never looks up records in other modules' tables. Reviewers decide through
- * the HTTP API.
+ * the HTTP API; each decision is written to the audit log of the record it
+ * is about (action `verify` or `reject`).
  */
 @Injectable()
 export class VerificationService {
   private readonly logger = new Logger(VerificationService.name);
 
-  constructor(private readonly verifications: VerificationsRepository) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly verifications: VerificationsRepository,
+    private readonly audit: AuditLogService,
+  ) {}
 
   /** Puts a record in the review queue. Re-opens it if it was already decided. */
   async request(entityType: ContentResource, entityId: number, manager?: EntityManager): Promise<Verification> {
@@ -88,7 +94,7 @@ export class VerificationService {
 
     // The guard checked the generic "verify" permission; this applies the rule for this kind of data.
     if (!can(user.roles, record.entity_type as ContentResource, 'verify')) {
-      throw new ForbiddenException(`Your role does not allow verify on ${record.entity_type}`);
+      throw new ForbiddenError(`Your role does not allow verify on ${record.entity_type}`);
     }
     if (record.status !== 'pending') {
       throw new BusinessRuleError(
@@ -97,11 +103,28 @@ export class VerificationService {
       );
     }
 
+    const before = { status: record.status, notes: record.notes };
     record.status = dto.status;
     record.notes = dto.notes ?? null;
     record.verified_by = user.id;
     record.verified_at = new Date();
-    const saved = await this.verifications.save(record);
+
+    // The decision and its audit entry are committed together.
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const result = await this.verifications.save(record, manager);
+      await this.audit.record(
+        {
+          entityType: record.entity_type,
+          entityId: record.entity_id,
+          action: dto.status === 'verified' ? 'verify' : 'reject',
+          before,
+          after: { status: record.status, notes: record.notes },
+          userId: user.id,
+        },
+        manager,
+      );
+      return result;
+    });
 
     this.logger.log({ msg: 'Verification decided', verificationId: id, status: dto.status, entityType: record.entity_type, entityId: record.entity_id });
     return toVerificationResponse(saved);

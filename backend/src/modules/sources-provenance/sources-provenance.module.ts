@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditLogModule } from '../audit-log';
 import { Source } from './entities/source.entity';
 import { Verification } from './entities/verification.entity';
 import { PermissionsController } from './permissions/permissions.controller';
@@ -20,10 +21,11 @@ import { VerificationsRepository } from './verification/verifications.repository
  * - `VerificationService.request / markChanged / remove` inside their transactions;
  * - `@RequirePermission(resource, action)` on their write endpoints.
  *
- * Depends only on `core` and `common` (architecture rule 3: it never calls content modules).
+ * Depends on `core`, `common` and `audit-log` (every change is recorded in the same
+ * transaction). It never calls content modules.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Source, Verification])],
+  imports: [TypeOrmModule.forFeature([Source, Verification]), AuditLogModule],
   controllers: [SourcesController, VerificationsController, PermissionsController],
   providers: [SourcesRepository, SourcesService, VerificationsRepository, VerificationService, PermissionsGuard],
   exports: [SourcesService, VerificationService, PermissionsGuard],

@@ -5,6 +5,10 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { CoreModule } from '../src/core/core.module';
+import { AuditLogService } from '../src/modules/audit-log/audit-log.service';
+import { AuditLogsController } from '../src/modules/audit-log/audit-logs.controller';
+import { AuditLogsRepository } from '../src/modules/audit-log/audit-logs.repository';
+import type { AuditLog } from '../src/modules/audit-log/entities/audit-log.entity';
 import { configureApp } from '../src/core/configure-app';
 import type { Source } from '../src/modules/sources-provenance/entities/source.entity';
 import type { Verification } from '../src/modules/sources-provenance/entities/verification.entity';
@@ -18,12 +22,12 @@ import { VerificationsController } from '../src/modules/sources-provenance/verif
 import { VerificationsRepository } from '../src/modules/sources-provenance/verification/verifications.repository';
 
 /*
- * Sources, verification and permissions over real HTTP: routing, the
+ * Sources, verification, permissions and the audit log over real HTTP: routing, the
  * permission guard (401/403), validation, the error format and the review
  * workflow. Repositories are in-memory fakes, so no MySQL is needed; the SQL
  * itself is covered by running the module against MySQL.
  *
- * The auth module is not merged yet, so a test middleware plays its part:
+ * A test middleware plays the auth guard's part, so no tokens are needed:
  * it reads `x-test-user: <id>:<role>[,<role>]` and sets `request.user`
  * exactly as the auth contract (AuthenticatedUser) describes.
  */
@@ -100,6 +104,26 @@ class FakeVerificationsRepository {
   }
 }
 
+class FakeAuditLogsRepository {
+  rows: AuditLog[] = [];
+
+  async insert(fields: Omit<AuditLog, 'id' | 'created_at'>) {
+    const row = { ...fields, id: this.rows.length + 1, created_at: new Date() } as AuditLog;
+    this.rows.push(row);
+    return row;
+  }
+  async findById(id: number) {
+    return this.rows.find((r) => r.id === id) ?? null;
+  }
+  async findPage(f: { entityType?: string; entityId?: number; userId?: number; action?: string }) {
+    const all = this.rows
+      .filter((r) => (!f.entityType || r.entity_type === f.entityType) && (!f.entityId || r.entity_id === f.entityId))
+      .filter((r) => (!f.userId || r.users_id === f.userId) && (!f.action || r.action === f.action))
+      .reverse();
+    return [all, all.length] as [AuditLog[], number];
+  }
+}
+
 const fakeDataSource = { query: jest.fn(), transaction: (fn: (m: unknown) => unknown) => fn({}) };
 
 @Global()
@@ -119,6 +143,7 @@ describe('Sources, verification and permissions (e2e)', () => {
   let app: INestApplication<App>;
   const sourcesRepo = new FakeSourcesRepository();
   const verificationsRepo = new FakeVerificationsRepository();
+  const auditRepo = new FakeAuditLogsRepository();
 
   const as = (user: string) => ({ 'x-test-user': user });
   const ADMIN = as('1:admin');
@@ -133,11 +158,13 @@ describe('Sources, verification and permissions (e2e)', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [FakeDatabaseModule, CoreModule],
-      controllers: [SourcesController, VerificationsController, PermissionsController],
+      controllers: [SourcesController, VerificationsController, PermissionsController, AuditLogsController],
       providers: [
         SourcesService,
         VerificationService,
+        AuditLogService,
         PermissionsGuard,
+        { provide: AuditLogsRepository, useValue: auditRepo },
         { provide: SourcesRepository, useValue: sourcesRepo },
         { provide: VerificationsRepository, useValue: verificationsRepo },
       ],
@@ -272,6 +299,78 @@ describe('Sources, verification and permissions (e2e)', () => {
         await request(app.getHttpServer()).delete(`/api/v1/sources/${id}`).set(ADMIN).expect(204);
         await request(app.getHttpServer()).get(`/api/v1/sources/${id}`).expect(404);
         expect(await verificationsRepo.findFor('source', id)).toBeNull();
+      });
+    });
+
+    describe('audit log', () => {
+      const history = () => request(app.getHttpServer()).get(`/api/v1/audit-logs?entityType=source&entityId=${id}`).set(REVIEWER).expect(200);
+
+      it('401 without a user; 403 for roles that cannot read it', async () => {
+        await request(app.getHttpServer()).get('/api/v1/audit-logs').expect(401);
+        const res = await request(app.getHttpServer()).get('/api/v1/audit-logs').set(EDITOR).expect(403);
+        expect(res.body.message).toBe('Your role does not allow read on audit-log');
+      });
+
+      it('has no endpoint to write or delete entries', async () => {
+        await request(app.getHttpServer()).post('/api/v1/audit-logs').set(ADMIN).send({}).expect(404);
+        await request(app.getHttpServer()).delete('/api/v1/audit-logs/1').set(ADMIN).expect(404);
+      });
+
+      it('shows the whole life of the source, newest first, with who did each step', async () => {
+        const res = await history();
+        expect(res.body.data.map((e: { action: string; userId: number }) => [e.action, e.userId])).toEqual([
+          ['delete', 1],
+          ['update', 2],
+          ['verify', 3],
+          ['update', 2],
+          ['create', 4],
+        ]);
+        expect(res.body.meta).toMatchObject({ totalItems: 5 });
+      });
+
+      it('create stores the new source; update stores only what changed', async () => {
+        const entries = (await history()).body.data;
+        const created = entries[4];
+        expect(created).toMatchObject({ oldValue: null, newValue: { title: census.title, author: 'E. Mills' } });
+        const edited = entries[1];
+        expect(edited).toMatchObject({
+          changedFields: ['url'],
+          oldValue: { url: null },
+          newValue: { url: 'https://example.org/census-1931' },
+        });
+      });
+
+      it('the review decision is part of the record history', async () => {
+        const verify = (await history()).body.data[2];
+        expect(verify).toMatchObject({ oldValue: { status: 'pending' }, newValue: { status: 'verified' } });
+      });
+
+      it('delete keeps the last version of the source', async () => {
+        const deleted = (await history()).body.data[0];
+        expect(deleted).toMatchObject({ newValue: null, oldValue: { id, title: census.title, reference: 'Government of Palestine, 1932' } });
+      });
+
+      it('rejected requests leave no trace', async () => {
+        const res = await request(app.getHttpServer()).get('/api/v1/audit-logs?entityType=source').set(ADMIN).expect(200);
+        expect(res.body.data.every((e: { entityId: number }) => e.entityId === id)).toBe(true);
+      });
+
+      it('filters by user and action, and reads one entry', async () => {
+        const res = await request(app.getHttpServer()).get('/api/v1/audit-logs?userId=2&action=update').set(ADMIN).expect(200);
+        expect(res.body.data).toHaveLength(2);
+        const one = await request(app.getHttpServer()).get(`/api/v1/audit-logs/${res.body.data[0].id}`).set(ADMIN).expect(200);
+        expect(one.body.action).toBe('update');
+        await request(app.getHttpServer()).get('/api/v1/audit-logs/999').set(ADMIN).expect(404);
+      });
+
+      it('400 for invalid filters', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/audit-logs?action=rename&entityId=0&from=yesterday&entityType=DROP%20TABLE')
+          .set(ADMIN)
+          .expect(400);
+        expect(res.body.details.map((d: { field: string }) => d.field).sort()).toEqual(['action', 'entityId', 'entityType', 'from']);
+        const range = await request(app.getHttpServer()).get('/api/v1/audit-logs?from=2026-10-02T00:00:00Z&to=2026-10-01T00:00:00Z').set(ADMIN).expect(400);
+        expect(range.body.details[0].field).toBe('from');
       });
     });
   });
