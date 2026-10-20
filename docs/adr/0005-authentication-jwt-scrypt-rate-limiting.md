@@ -37,7 +37,8 @@ Roles in requests:
   default anywhere, including Docker Compose.
 - **scrypt** (N=16384, r=8, p=1, 16-byte salt, 64-byte key), stored as
   `scrypt$N$r$p$salt$key` so the parameters can be raised later without breaking existing hashes.
-  Comparison is constant-time.
+  Comparison is constant-time. bcrypt hashes (used by the team seed data, `qaryati_seed.sql`) are
+  still accepted and are replaced with scrypt on the user's next successful login.
 - **Account state is reloaded on every authenticated request (option 2).** Disabling a user or
   changing roles takes effect immediately, not when the token expires. This replaces the need for
   token revocation.
@@ -67,6 +68,9 @@ Roles in requests:
   keeps the Docker image small and free of native build steps.
 
 ## Consequences
+
+- The team schema names the admin role `administrator`; the users module reads it as `admin`
+  (`src/modules/users/role-names.ts`), so the policy and the API only ever use `admin`.
 
 - No refresh tokens: clients sign in again after the token expires. Refresh tokens can be added
   later without changing the guard contract.

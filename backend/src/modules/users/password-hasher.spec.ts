@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { PasswordHasher } from './password-hasher';
 
 describe('PasswordHasher', () => {
@@ -23,5 +24,13 @@ describe('PasswordHasher', () => {
     for (const bad of ['', 'plain-text', 'bcrypt$10$abc', 'scrypt$16384$8$1$c2FsdA==$']) {
       expect(await hasher.verify('x', bad)).toBe(false);
     }
+  });
+
+  it('accepts bcrypt hashes from the seed data and asks for them to be replaced', async () => {
+    const legacy = await bcrypt.hash('seeded-password', 4);
+    expect(await hasher.verify('seeded-password', legacy)).toBe(true);
+    expect(await hasher.verify('other-password', legacy)).toBe(false);
+    expect(hasher.needsRehash(legacy)).toBe(true);
+    expect(hasher.needsRehash(await hasher.hash('x'))).toBe(false);
   });
 });

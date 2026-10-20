@@ -31,6 +31,9 @@ export class FakeUsersRepository {
   async setRoles(userId: number, roles: readonly Role[]) {
     this.rows.get(userId)!.roles = [...roles];
   }
+  async setPasswordHash(userId: number, passwordHash: string) {
+    this.rows.get(userId)!.passwordHash = passwordHash;
+  }
   async setEnabled(userId: number, enabled: boolean) {
     this.rows.get(userId)!.enabled = enabled;
   }
