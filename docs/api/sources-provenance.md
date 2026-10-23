@@ -38,7 +38,7 @@ Returns the policy so clients can hide actions a role cannot perform.
 {
   "roles": ["admin", "editor", "reviewer", "contributor"],
   "actions": ["create", "update", "delete", "verify", "read"],
-  "resources": ["village", "village-name", "…", "source", "verification", "user", "audit-log"],
+  "resources": ["village", "village-name", "…", "source", "verification", "user", "audit-log", "geo"],
   "matrix": {
     "source": {
       "create": ["contributor", "editor", "admin"],
