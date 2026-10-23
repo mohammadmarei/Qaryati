@@ -36,6 +36,20 @@ export interface HttpSecuritySettings {
   };
 }
 
+/** External geo provider: endpoints and resilience settings (ADR-0007). */
+export interface GeoSettings {
+  geocodingUrl: string;
+  elevationUrl: string;
+  apiKey?: string;
+  timeoutMs: number;
+  retries: number;
+  retryDelayMs: number;
+  cacheTtlMs: number;
+  cacheMaxEntries: number;
+  circuitThreshold: number;
+  circuitCooldownMs: number;
+}
+
 export interface LoggingSettings {
   level: LogLevel;
   format: LogFormat;
@@ -47,6 +61,7 @@ export interface AppConfig {
   logging: LoggingSettings;
   auth: AuthSettings;
   http: HttpSecuritySettings;
+  geo: GeoSettings;
 }
 
 const splitList = (value: string): string[] =>
@@ -103,6 +118,18 @@ export function buildConfig(raw: Record<string, unknown>): AppConfig {
         limit: env.RATE_LIMIT_MAX,
         authLimit: env.AUTH_RATE_LIMIT_MAX,
       },
+    },
+    geo: {
+      geocodingUrl: env.GEO_GEOCODING_URL,
+      elevationUrl: env.GEO_ELEVATION_URL,
+      apiKey: env.GEO_API_KEY || undefined,
+      timeoutMs: env.GEO_TIMEOUT_MS,
+      retries: env.GEO_RETRIES,
+      retryDelayMs: env.GEO_RETRY_DELAY_MS,
+      cacheTtlMs: env.GEO_CACHE_TTL * 1000,
+      cacheMaxEntries: env.GEO_CACHE_MAX_ENTRIES,
+      circuitThreshold: env.GEO_CIRCUIT_THRESHOLD,
+      circuitCooldownMs: env.GEO_CIRCUIT_COOLDOWN * 1000,
     },
   };
 }

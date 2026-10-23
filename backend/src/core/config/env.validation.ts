@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { plainToInstance, Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, MinLength, validateSync } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUrl, Max, Min, MinLength, validateSync } from 'class-validator';
 
 export const NODE_ENVS = ['development', 'test', 'production'] as const;
 export type NodeEnv = (typeof NODE_ENVS)[number];
@@ -117,6 +117,59 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   AUTH_RATE_LIMIT_MAX: number = 10;
+
+  // --- External geo provider (ADR-0007) ---------------------------------------
+
+  /** Place search (name → coordinates). Default: Open-Meteo geocoding. */
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  GEO_GEOCODING_URL: string = 'https://geocoding-api.open-meteo.com/v1/search';
+
+  /** Elevation for coordinates. Default: Open-Meteo elevation (Copernicus DEM, 90 m). */
+  @IsUrl({ require_tld: false, require_protocol: true, protocols: ['http', 'https'] })
+  GEO_ELEVATION_URL: string = 'https://api.open-meteo.com/v1/elevation';
+
+  /** Optional key, only needed for the provider's commercial plan. */
+  @IsOptional()
+  @IsString()
+  GEO_API_KEY?: string;
+
+  /** Time limit for one call to the provider, in milliseconds. */
+  @IsInt()
+  @Min(100)
+  @Max(30000)
+  GEO_TIMEOUT_MS: number = 3000;
+
+  /** Extra attempts after a failed call (timeouts, network errors, 429 and 5xx only). */
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  GEO_RETRIES: number = 2;
+
+  /** First retry delay in milliseconds; doubles on each attempt. */
+  @IsInt()
+  @Min(0)
+  @Max(10000)
+  GEO_RETRY_DELAY_MS: number = 200;
+
+  /** How long successful answers are cached, in seconds (0 disables the cache). */
+  @IsInt()
+  @Min(0)
+  GEO_CACHE_TTL: number = 86400;
+
+  /** Most answers kept in the cache; the least recently used are dropped first. */
+  @IsInt()
+  @Min(1)
+  GEO_CACHE_MAX_ENTRIES: number = 1000;
+
+  /** Consecutive failed calls before the provider is skipped for a while. */
+  @IsInt()
+  @Min(1)
+  GEO_CIRCUIT_THRESHOLD: number = 5;
+
+  /** How long the provider is skipped after that, in seconds. */
+  @IsInt()
+  @Min(1)
+  GEO_CIRCUIT_COOLDOWN: number = 30;
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {

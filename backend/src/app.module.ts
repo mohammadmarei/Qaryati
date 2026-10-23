@@ -5,6 +5,7 @@ import { CoreModule } from './core/core.module';
 import { buildTypeOrmOptions } from './core/database/typeorm-options';
 import { AuditLogModule } from './modules/audit-log';
 import { AuthModule } from './modules/auth';
+import { GeoProviderModule } from './modules/geo-provider';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
 
@@ -52,6 +53,7 @@ const entities = [
     UsersModule,
     SourcesProvenanceModule,
     AuditLogModule,
+    GeoProviderModule,
   ],
 })
 export class AppModule {}

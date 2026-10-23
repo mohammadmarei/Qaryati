@@ -40,6 +40,7 @@ How review works:
 | Verification queue | — (records enter automatically) | — | reviewer, admin (decide) | — |
 | Users and roles | admin | admin | — | admin |
 | Audit log ([ADR-0006](0006-audit-log-in-the-same-transaction.md)) | — (written automatically) | — | — | — (read: reviewer, admin) |
+| Geo lookups ([ADR-0007](0007-external-geo-provider-port-adapter.md)) | — | — | — | — (read: any signed-in role) |
 
 - **Reading published data needs no permission.** The verification queue is readable by every
   signed-in role.

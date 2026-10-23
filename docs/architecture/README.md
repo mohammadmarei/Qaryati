@@ -3,6 +3,7 @@
 > Decisions behind this design are recorded as ADRs in [`docs/adr`](../adr/).
 > Diagrams are written in Mermaid so they render on GitHub and stay reviewable in pull requests;
 > PNG exports (for reports and slides) are in [`diagrams/`](diagrams/).
+> The tables and their relations (ERD) are in [`docs/database`](../database/README.md).
 
 ## 1. What we are building
 
@@ -337,27 +338,31 @@ to start with a list of every missing or invalid variable. `NODE_ENV` selects de
 
 The geo provider is the only place where the system depends on something it does not control, so it
 is the one place where we use an explicit **port and adapter** (hexagonal style). Feature modules use
-the interface; only the adapter knows the provider's URL, format and limits.
+`GeoService`, which depends on the interface; only the adapter knows the provider's URL, format and
+limits. Provider and settings: [ADR-0007](../adr/0007-external-geo-provider-port-adapter.md).
 
 ```mermaid
 flowchart LR
-  geoSvc["geography service"] --> port{{"GeoProvider (interface)<br/>geocode(name) · reverse(lat, lng)"}}
-  port -. implemented by .-> cached["CachingGeoProvider<br/>(decorator)"]
-  cached --> resilient["ResilientGeoProvider<br/>(decorator)<br/>timeout · bounded retry ·<br/>rate limit"]
-  resilient --> adapter["ProviderAdapter<br/>HTTP client · maps provider<br/>response to our types"]
-  adapter --> ext["External geo API"]
-  cached <--> cache[("cache")]
-  port -. test double .-> fake["FakeGeoProvider<br/>(unit / integration tests)"]
+  callers["GeoController (/api/v1/geo)<br/>geography module (later)"] --> svc["GeoService<br/>cache (TTL + LRU, shared requests) ·<br/>circuit breaker · one 503 error"]
+  svc --> port{{"GeoProvider (port)<br/>searchPlaces(query) · elevations(points)"}}
+  port -. implemented by .-> adapter["OpenMeteoGeoProvider (adapter)<br/>HTTP client: timeout per attempt ·<br/>retry 429/5xx with back-off ·<br/>maps answers to our types"]
+  adapter --> ext["Open-Meteo<br/>geocoding (GeoNames) ·<br/>elevation (Copernicus DEM)"]
+  svc <--> cache[("in-memory cache")]
+  port -. test double .-> fake["fake provider / local stub server<br/>(unit and e2e tests)"]
 ```
 
-- **Timeouts** on every call. A failure returns a typed "provider unavailable" result. The village
-  operation still succeeds, and the API never returns a 500 because a third party failed.
-- **Retries** only for idempotent lookups and transient errors (network error, 429, 5xx), with a small
-  bounded back-off. We do not retry on 4xx.
-- **Caching** of successful lookups, because place coordinates rarely change. This also keeps us within
-  the provider's rate limit.
-- Swapping providers means writing one new adapter and changing one provider binding in the module.
-  The provider itself will be chosen in a later ADR (`feature/external-api`).
+- **Timeouts** on every call (`GEO_TIMEOUT_MS`, default 3 s). Any provider problem becomes one error,
+  `503 GEO_PROVIDER_UNAVAILABLE`; the rest of the API keeps working, and the API never returns a 500
+  because a third party failed.
+- **Retries** only for transient errors (timeout, network error, 429, 5xx), with exponential back-off
+  and jitter, or the provider's `Retry-After`. We do not retry on other 4xx.
+- **Circuit breaker:** after repeated failures the provider is skipped for a while and callers get the
+  503 at once, instead of every request waiting for timeouts and retries.
+- **Caching** of successful lookups, because place coordinates and elevations rarely change. Requests
+  for the same key at the same moment share one call. This also keeps us within the provider's limits.
+  Cached answers keep working while the provider is down.
+- Swapping providers means writing one new adapter and changing one provider binding in
+  `GeoProviderModule`.
 
 ## 8. Dependency rules
 
@@ -397,12 +402,12 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
 | Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. The team schema and demo data (`qaryati schema.sql`, `qaryati_seed.sql`) load when the MySQL volume is first created; TypeORM migrations (`src/core/database/migrations`) run at startup on top of it |
-| Feature modules, controllers, services | In progress. `src/modules/` holds `sources-provenance`, `audit-log`, `auth` and `users`; the other entities still sit in one folder per table under `src/` |
+| Feature modules, controllers, services | In progress. `src/modules/` holds `sources-provenance`, `audit-log`, `geo-provider`, `auth` and `users`; the other entities still sit in one folder per table under `src/` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
 | Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
 | Auth, users and roles, CORS, rate limiting, first migration | Done (`feature/auth`, [ADR-0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md)) |
 | Audit log (who changed what, when), written in the same transaction; recorded for sources and review decisions | Done (`feature/audit-log`, [ADR-0006](../adr/0006-audit-log-in-the-same-transaction.md)); content modules add their calls as they are built |
-| External geo provider | Planned (`feature/external-api`) |
+| External geo provider (Open-Meteo) with timeout, retry, circuit breaker and cache; place search and elevation endpoints | Done (`feature/external-api`, [ADR-0007](../adr/0007-external-geo-provider-port-adapter.md)); the `geography` module uses `GeoService` when it is built |
 
 **Database:** MySQL 8.4 ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). Docker Compose,
 `src/app.module.ts` and the entities all target it.
@@ -438,3 +443,5 @@ everyone.
 | [0004](../adr/0004-permission-policy-and-verification-workflow.md) | Permission policy (who may create, update, verify, delete each kind of data) and verification workflow |
 | [0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md) | Authentication: JWT access tokens, scrypt password hashing, rate limiting, CORS |
 | [0006](../adr/0006-audit-log-in-the-same-transaction.md) | Audit log: written in the same transaction, changed fields only, secrets redacted, read-only API |
+| [0007](../adr/0007-external-geo-provider-port-adapter.md) | External geo provider: Open-Meteo behind a port, with timeout, retry, circuit breaker and cache |
+| [0008](../adr/0008-conflicting-and-incomplete-data.md) | Conflicting and incomplete data: keep every value with its source, flag disagreements, never invent missing values |

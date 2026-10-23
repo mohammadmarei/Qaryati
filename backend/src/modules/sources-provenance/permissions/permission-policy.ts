@@ -33,7 +33,7 @@ export const CONTENT_RESOURCES = [
 ] as const;
 export type ContentResource = (typeof CONTENT_RESOURCES)[number];
 
-export const RESOURCES = [...CONTENT_RESOURCES, 'verification', 'user', 'audit-log'] as const;
+export const RESOURCES = [...CONTENT_RESOURCES, 'verification', 'user', 'audit-log', 'geo'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 type Rule = Partial<Record<Action, readonly Role[]>>;
@@ -69,6 +69,11 @@ export const PERMISSION_MATRIX: Readonly<Record<Resource, Rule>> = {
   // before they verify; nobody may write it through the API.
   'audit-log': {
     read: ['reviewer', 'admin'],
+  },
+  // Lookups in the external map service (ADR-0007): any signed-in role, so
+  // anonymous traffic cannot use up the provider.
+  geo: {
+    read: ['contributor', 'editor', 'reviewer', 'admin'],
   },
 };
 
