@@ -55,3 +55,10 @@ describe('audit-log permissions', () => {
     for (const action of ['create', 'update', 'delete'] as const) expect(allowedRoles('audit-log', action)).toEqual([]);
   });
 });
+
+describe('geo permissions', () => {
+  it('lets every signed-in role use the geo lookups', () => {
+    expect(allowedRoles('geo', 'read')).toEqual(['contributor', 'editor', 'reviewer', 'admin']);
+    expect(can([], 'geo', 'read')).toBe(false);
+  });
+});
