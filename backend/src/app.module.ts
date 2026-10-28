@@ -8,10 +8,11 @@ import { AuthModule } from './modules/auth';
 import { GeoProviderModule } from './modules/geo-provider';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
+import { VillageApiModule } from './modules/village/village.module';
+import { GovernorateModule } from './modules/governorate/governorate.module';
 
 // Entities not yet owned by a feature module. Each owner moves theirs into
 // src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
-import { Village } from './villages/village.entity';
 import { VillageRelation } from './village-relations/village-relation.entity';
 import { AgriculturalProduct } from './agricultural-products/agricultural-product.entity';
 import { EconomicActivity } from './economic-activities/economic-activity.entity';
@@ -24,7 +25,6 @@ import { VillageName } from './village-names/village-name.entity';
 import { VillageAgriculturalProduct } from './village-agricultural-products/village-agricultural-product.entity';
 
 const entities = [
-  Village,
   VillageRelation,
   AgriculturalProduct,
   EconomicActivity,
@@ -54,6 +54,8 @@ const entities = [
     SourcesProvenanceModule,
     AuditLogModule,
     GeoProviderModule,
+    VillageApiModule,
+    GovernorateModule,
   ],
 })
 export class AppModule {}
