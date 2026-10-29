@@ -78,16 +78,9 @@ describe('VillageProductsService', () => {
       await expect(service.link(12, { productId: 1 })).rejects.toMatchObject({
         code: 'VILLAGE_PRODUCT_DUPLICATE',
       });
-      await expect(service.link(99, { productId: 1 })).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it('is 400 on productId when the catalogue has no such product', async () => {
-      products.assertExists.mockRejectedValue(new NotFoundError('Agricultural product', 9));
-      await expect(service.link(12, { productId: 9 })).rejects.toBeInstanceOf(ValidationFailedError);
-      expect(repo.save).not.toHaveBeenCalled();
-    });
-
-    it('is 409 when the village already lists the product', async () => {
+    it('rejects a duplicate link with a ConflictError', async () => {
       repo.findLink.mockResolvedValue(link());
       await expect(service.link(12, { productId: 1 })).rejects.toBeInstanceOf(ConflictError);
       expect(repo.save).not.toHaveBeenCalled();

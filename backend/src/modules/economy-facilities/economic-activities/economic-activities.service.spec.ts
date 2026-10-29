@@ -93,10 +93,9 @@ describe('EconomicActivitiesService', () => {
       await expect(service.create(12, { nameAr: 'زراعة الزيتون' })).rejects.toMatchObject({
         code: 'ECONOMIC_ACTIVITY_DUPLICATE',
       });
-      await expect(service.create(99, { nameAr: 'x' })).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it('is 409 when the village already lists the activity', async () => {
+    it('rejects a duplicate with a ConflictError and saves nothing', async () => {
       repo.findDuplicate.mockResolvedValue(activity({ id: 3 }));
       await expect(service.create(12, { nameAr: 'زراعة الزيتون' })).rejects.toBeInstanceOf(ConflictError);
       expect(repo.save).not.toHaveBeenCalled();

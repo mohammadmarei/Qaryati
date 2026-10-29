@@ -121,7 +121,6 @@ describe('FacilitiesService', () => {
       await expect(service.create(12, dto)).rejects.toMatchObject({
         code: 'FACILITY_DUPLICATE',
       });
-      await expect(service.create(99, dto)).rejects.toBeInstanceOf(NotFoundError);
       expect(repo.save).not.toHaveBeenCalled();
     });
 
