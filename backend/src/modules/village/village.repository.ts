@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, type EntityManager } from 'typeorm';
 import { Village } from './entities/village.entity';
 import { VillageName } from '../../village-names/village-name.entity';
 import { Governorate } from '../../governorates/governorate.entity';
@@ -145,6 +145,57 @@ export class VillageRepository {
 
   exists(id: number): Promise<boolean> {
     return this.villages().existsBy({ id });
+  }
+
+  governorateExists(id: number): Promise<boolean> {
+    return this.governorates().existsBy({ id });
+  }
+
+  /**
+   * Another village with the same name in the same governorate. `<=>` is MySQL's NULL-safe equality, so
+   * "no governorate" matches "no governorate". The same name in another governorate is a different village.
+   */
+  findDuplicate(
+    fields: Pick<Village, 'current_name' | 'governorate_id'>,
+    excludeId?: number,
+  ): Promise<Village | null> {
+    const qb = this.villages()
+      .createQueryBuilder('village')
+      .where('village.current_name = :name', { name: fields.current_name })
+      .andWhere('village.governorate_id <=> :governorateId', { governorateId: fields.governorate_id });
+    if (excludeId !== undefined) qb.andWhere('village.id <> :excludeId', { excludeId });
+    return qb.getOne();
+  }
+
+  create(fields: Partial<Village>): Village {
+    return this.villages().create(fields);
+  }
+
+  save(village: Village, manager?: EntityManager): Promise<Village> {
+    return (manager ?? this.dataSource.manager).getRepository(Village).save(village);
+  }
+
+  async delete(id: number, manager?: EntityManager): Promise<void> {
+    await (manager ?? this.dataSource.manager).getRepository(Village).delete({ id });
+  }
+
+  /**
+   * How many records of each kind hang on a village. Deleting a village would cascade to all of them, and
+   * their review entries would stay behind, so the service refuses while any exist. Names are not counted:
+   * they belong to the village and go with it. One raw query, bound parameter only (ADR-0003).
+   */
+  async countContent(villageId: number, manager?: EntityManager): Promise<Record<string, number>> {
+    const rows: { kind: string; n: number | string }[] = await (manager ?? this.dataSource.manager).query(
+      `SELECT 'population' AS kind, COUNT(*) AS n FROM population_records WHERE village_id = ?
+       UNION ALL SELECT 'historicalEvents', COUNT(*) FROM historical_events WHERE village_id = ?
+       UNION ALL SELECT 'landmarks', COUNT(*) FROM landmarks WHERE village_id = ?
+       UNION ALL SELECT 'facilities', COUNT(*) FROM facilities WHERE village_id = ?
+       UNION ALL SELECT 'economicActivities', COUNT(*) FROM economic_activities WHERE village_id = ?
+       UNION ALL SELECT 'agriculturalProducts', COUNT(*) FROM village_agricultural_products WHERE village_id = ?
+       UNION ALL SELECT 'relations', COUNT(*) FROM village_relations WHERE village_id = ? OR related_village_id = ?`,
+      [villageId, villageId, villageId, villageId, villageId, villageId, villageId, villageId],
+    );
+    return Object.fromEntries(rows.filter((r) => Number(r.n) > 0).map((r) => [r.kind, Number(r.n)]));
   }
 }
 
