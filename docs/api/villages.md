@@ -1,0 +1,56 @@
+# Villages API (list, search, details)
+
+Base URL: `/api/v1`. Errors use the single error format (architecture document, section 6.1).
+Reading is public.
+
+## Endpoints
+
+| Method | Path | Success |
+|---|---|---|
+| GET | `/villages` | 200 |
+| GET | `/villages/:id` | 200 |
+| GET | `/villages/:id/names` | 200 |
+| GET | `/governorates` | 200 |
+
+## `GET /villages`
+
+| Parameter | Meaning |
+|---|---|
+| `search` | Name search, Arabic or English (see below) |
+| `governorateId` | Positive integer |
+| `administrativeArea` | Part of the administrative area name |
+| `sortBy` | `id`, `current_name`, `english_name`, `administrative_area`, `created_at` |
+| `order` | `ASC` (default) or `DESC` |
+| `page`, `limit` | Pagination, `limit` 1–100, default 10 |
+
+```json
+{
+  "data": [ { "id": 3, "current_name": "بتير", "english_name": "Battir", "...": "..." } ],
+  "pagination": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 }
+}
+```
+
+### Search
+
+`search` looks in the current name, the English name and every alternative name of the village
+(`village_name`), through a FULLTEXT `ngram` index (ADR-0003):
+
+- **Partial words match:** `بتي` finds بتير, `sinj` finds Sinjil.
+- **Diacritics and tatweel are ignored:** `بِتّير` finds بتير.
+- **Alef forms are the same letter:** `ارطاس` finds أرطاس.
+- **Case does not matter** in English.
+- **Every word must match**, in any order: `istiya deir` finds Deir Istiya.
+- **Alternative names count:** `Gophna` finds Jifna.
+- Words of one letter are ignored. A search with no word of 2 letters or more is a `400`.
+- Without `sortBy`, the best matches come first; with `sortBy`, the given order applies.
+
+Behind the index is a normalised `village.search_text` column. It is filled when the app starts for
+every village that has none yet (for example villages added by the seed script). Code that changes a
+village's names must call `VillageSearchIndex.refresh(villageId)` after the change is saved.
+
+## Errors
+
+| Status | `error` | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` / `BAD_REQUEST` | Invalid query, unknown `sortBy`, search without a 2-letter word, non-numeric id |
+| 404 | `NOT_FOUND` | Unknown village |
