@@ -7,6 +7,7 @@ import { AuditLogModule } from './modules/audit-log';
 import { AuthModule } from './modules/auth';
 import { EconomyFacilitiesModule } from './modules/economy-facilities';
 import { GeoProviderModule } from './modules/geo-provider';
+import { HistoryHeritageModule } from './modules/history-heritage';
 import { PopulationModule } from './modules/population';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
@@ -17,15 +18,11 @@ import { GovernorateModule } from './modules/governorate/governorate.module';
 // src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
 import { VillageRelation } from './village-relations/village-relation.entity';
 import { Governorate } from './governorates/governorate.entity';
-import { HistoricalEvent } from './historical-events/historical-event.entity';
-import { Landmark } from './landmarks/landmark.entity';
 import { VillageName } from './village-names/village-name.entity';
 
 const entities = [
   VillageRelation,
   Governorate,
-  HistoricalEvent,
-  Landmark,
   VillageName,
 ];
 
@@ -50,6 +47,7 @@ const entities = [
     GovernorateModule,
     EconomyFacilitiesModule,
     PopulationModule,
+    HistoryHeritageModule,
   ],
 })
 export class AppModule {}

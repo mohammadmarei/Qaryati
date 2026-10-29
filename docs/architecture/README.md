@@ -446,3 +446,4 @@ everyone.
 | [0007](../adr/0007-external-geo-provider-port-adapter.md) | External geo provider: Open-Meteo behind a port, with timeout, retry, circuit breaker and cache |
 | [0008](../adr/0008-conflicting-and-incomplete-data.md) | Conflicting and incomplete data: keep every value with its source, flag disagreements, never invent missing values |
 | [0009](../adr/0009-population-records.md) | Population records: validation and consistency rules for population figures |
+| [0010](../adr/0010-history-heritage-events-and-landmarks.md) | History and heritage: dated timeline with undated events last, conflicting dates flagged, one landmark record per place |

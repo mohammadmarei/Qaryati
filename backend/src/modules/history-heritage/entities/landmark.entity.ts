@@ -3,8 +3,8 @@ import {
   Entity, PrimaryGeneratedColumn, Column, Index,
   ManyToOne, JoinColumn,
 } from 'typeorm';
-import { Village } from '../villages/village.entity';
-import { Source } from '../sources/source.entity';
+import { Village } from '../../../villages/village.entity';
+import { Source } from '../../sources-provenance';
 
 @Entity('landmarks')
 @Index('idx_lm_village', ['village_id'])
