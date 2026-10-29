@@ -33,7 +33,7 @@ export const CONTENT_RESOURCES = [
 ] as const;
 export type ContentResource = (typeof CONTENT_RESOURCES)[number];
 
-export const RESOURCES = [...CONTENT_RESOURCES, 'verification', 'user', 'audit-log', 'geo'] as const;
+export const RESOURCES = [...CONTENT_RESOURCES, 'verification', 'user', 'audit-log', 'geo', 'data-quality'] as const;
 export type Resource = (typeof RESOURCES)[number];
 
 type Rule = Partial<Record<Action, readonly Role[]>>;
@@ -74,6 +74,10 @@ export const PERMISSION_MATRIX: Readonly<Record<Resource, Rule>> = {
   // anonymous traffic cannot use up the provider.
   geo: {
     read: ['contributor', 'editor', 'reviewer', 'admin'],
+  },
+  // Data-quality reports (ADR-0008): conflicts for reviewers, gaps for editors.
+  'data-quality': {
+    read: ['editor', 'reviewer', 'admin'],
   },
 };
 
