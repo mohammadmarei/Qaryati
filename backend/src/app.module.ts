@@ -5,7 +5,9 @@ import { CoreModule } from './core/core.module';
 import { buildTypeOrmOptions } from './core/database/typeorm-options';
 import { AuditLogModule } from './modules/audit-log';
 import { AuthModule } from './modules/auth';
+import { EconomyFacilitiesModule } from './modules/economy-facilities';
 import { GeoProviderModule } from './modules/geo-provider';
+import { PopulationModule } from './modules/population';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
 import { VillageApiModule } from './modules/village/village.module';
@@ -14,27 +16,17 @@ import { GovernorateModule } from './modules/governorate/governorate.module';
 // Entities not yet owned by a feature module. Each owner moves theirs into
 // src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
 import { VillageRelation } from './village-relations/village-relation.entity';
-import { AgriculturalProduct } from './agricultural-products/agricultural-product.entity';
-import { EconomicActivity } from './economic-activities/economic-activity.entity';
-import { Facility } from './facilities/facility.entity';
 import { Governorate } from './governorates/governorate.entity';
 import { HistoricalEvent } from './historical-events/historical-event.entity';
 import { Landmark } from './landmarks/landmark.entity';
-import { PopulationRecord } from './population-records/population-record.entity';
 import { VillageName } from './village-names/village-name.entity';
-import { VillageAgriculturalProduct } from './village-agricultural-products/village-agricultural-product.entity';
 
 const entities = [
   VillageRelation,
-  AgriculturalProduct,
-  EconomicActivity,
-  Facility,
   Governorate,
   HistoricalEvent,
   Landmark,
-  PopulationRecord,
   VillageName,
-  VillageAgriculturalProduct,
 ];
 
 /**
@@ -56,6 +48,8 @@ const entities = [
     GeoProviderModule,
     VillageApiModule,
     GovernorateModule,
+    EconomyFacilitiesModule,
+    PopulationModule,
   ],
 })
 export class AppModule {}

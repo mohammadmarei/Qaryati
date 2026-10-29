@@ -1,176 +1,175 @@
-# قريتي — قواعد تسمية الـ API وشكل الردود
+# قريتي — قواعد تسمية الـ API وشكل الردود (الإصدار 2)
 
-> المسؤول: الشخص 3 · الفرع: `feature/docs-api` · يُطبَّق في API-Dog ويُنسخ إلى `docs/api-conventions.md`
-> أي تغيير على هذه القواعد يمرّ بـ Pull Request ويُكتب له ADR قصير.
-
----
+> المسؤول: الشخص 3 · هذا الإصدار **مطابق للكود الموجود فعلًا في `backend/src/core` و`backend/src/common`**
+> (غلاف القوائم، شكل الأخطاء، الـ pagination، سياسة الصلاحيات). إن تعارض هذا الملف مع الكود فالكود هو المرجع، ويُصحَّح الملف.
 
 ## 1. قواعد تسمية الـ URIs
 
 | القاعدة | صحيح ✅ | خطأ ❌ |
 |---|---|---|
-| البادئة والإصدار دائمًا | `/api/v1/villages` | `/villages` |
+| كل شيء تحت `/api/v1` (الـ prefix يضيفه `configureApp`، لا تكتبه في الـ controller) | `@Controller('sources')` | `@Controller('api/v1/sources')` |
 | أسماء الموارد جمع، أحرف صغيرة | `/villages` | `/getVillages` ، `/Village` |
-| kebab-case للمسارات الطويلة | `/population-records` | `/populationRecords` ، `/population_records` |
-| لا أفعال في المسار؛ الفعل هو الـ HTTP method | `POST /villages` | `/villages/create` |
-| الموارد المتداخلة بحد أقصى مستويين | `/villages/{villageId}/landmarks` | `/villages/{id}/landmarks/{id}/photos/{id}` |
-| المعرّف UUID في المسار | `/villages/3f2a...` | `/villages?id=3f2a...` |
-| الحقول في JSON بصيغة camelCase | `villageId`, `createdAt` | `village_id` |
-| التواريخ بصيغة ISO 8601 (UTC) | `2026-10-17T16:26:00Z` | `17/10/2026` |
+| kebab-case | `/population-records` | `/populationRecords` |
+| لا أفعال في المسار؛ الفعل هو الـ HTTP method | `POST /sources` | `/sources/create` |
+| تداخل مستوى واحد: القائمة والإنشاء تحت المالك، والعنصر بمعرّفه | `GET /villages/12/population-records` ثم `GET /population-records/7` | `/villages/12/population-records/7/sources/3` |
+| المعرّفات أعداد صحيحة (`ParseIntPipe`) | `/sources/3` | `/sources/abc` |
+| حقول JSON بصيغة camelCase | `referenceYear` ، `createdAt` | `reference_year` |
+| التواريخ ISO 8601 (UTC) | `2026-10-17T16:26:00.000Z` | `17/10/2026` |
+| الحقول ثنائية اللغة تُجمَّع في كائن | `"notes": { "ar": "...", "en": "..." }` | `notesAr`, `notesEn` في الرد |
 
-## 2. خريطة الموارد (Endpoints)
+الـ entities تبقى snake_case في قاعدة البيانات، والتحويل إلى camelCase يتم في دوال `to...Response` فقط.
 
-**الدخول والمستخدمون** (الشخص 1)
-- `POST /api/v1/auth/register` · `POST /api/v1/auth/login` · `POST /api/v1/auth/refresh` · `GET /api/v1/auth/me`
-- `GET /api/v1/users` · `PATCH /api/v1/users/{userId}/role` (admin فقط)
+## 2. خريطة الموارد
 
-**القرى والجغرافيا** (الشخص 2)
-- `/api/v1/villages` ← `GET` قائمة · `POST` إنشاء
-- `/api/v1/villages/{villageId}` ← `GET` · `PATCH` · `DELETE`
-- `/api/v1/villages/{villageId}/names` (أسماء بديلة وتاريخية)
-- `/api/v1/villages/{villageId}/nearby` (القرى والمدن المجاورة)
-- `/api/v1/governorates`
+**موجودة الآن**
+- `GET/POST /sources` · `GET/PATCH/DELETE /sources/:id` · `GET /sources/:id/usage`
+- `GET /verifications` · `GET /verifications/:id` · `PATCH /verifications/:id` (قرار المراجع)
+- `GET /permissions` (يعرض مصفوفة الصلاحيات)
+- `GET /health` و`GET /health/ready` (خارج `/api/v1`)
 
-**محتوى القرية** (الشخص 3)
-- `/api/v1/villages/{villageId}/population-records`
-- `/api/v1/villages/{villageId}/history` · `/events` · `/landmarks` · `/heritage`
-- `/api/v1/villages/{villageId}/economy` · `/facilities`
+**السكان (الشخص 3، `feature/population`)**
+- `GET/POST /villages/:villageId/population-records`
+- `GET/PATCH/DELETE /population-records/:id`
 
-**جودة البيانات** (الشخص 4)
-- `/api/v1/sources`
-- `POST /api/v1/{resource}/{id}/verify` — الاستثناء الوحيد المسموح بفعل في المسار، لأنه إجراء (action) وليس تعديل حقل.
-- `GET /api/v1/audit-logs` (admin/reviewer)
+**قيد العمل عند باقي الفريق:** auth و users · villages و names و relations و governorates · history و landmarks و heritage · economy و facilities · audit-logs.
 
-## 3. استخدام الـ HTTP Methods والـ Status Codes
+مراجعة البيانات تتم عبر `PATCH /verifications/:id` وليس عبر فعل في المسار. السجلات الجديدة أو المعدَّلة تدخل طابور المراجعة تلقائيًا.
 
-| العملية | Method | النجاح | ملاحظات |
-|---|---|---|---|
-| قراءة قائمة | `GET` | `200` | مع pagination |
-| قراءة عنصر | `GET` | `200` | |
-| إنشاء | `POST` | `201` | يرجع العنصر + هيدر `Location` |
-| تعديل جزئي | `PATCH` | `200` | نفضّل `PATCH` على `PUT` |
-| حذف | `DELETE` | `204` | بدون body (soft delete عند الحاجة للتدقيق) |
+## 3. الـ HTTP methods والـ status codes
 
-| الخطأ | الكود | متى |
+| العملية | Method | النجاح |
 |---|---|---|
-| `400` | Bad Request | JSON تالف أو باراميتر غير صالح |
-| `401` | Unauthorized | لا يوجد token أو منتهي |
-| `403` | Forbidden | مسجّل لكن لا يملك الصلاحية |
-| `404` | Not Found | المورد غير موجود |
-| `409` | Conflict | تعارض بيانات (مثل سجل سكاني لنفس السنة والمصدر) |
-| `422` | Unprocessable Entity | فشل التحقق من المدخلات (validation) |
-| `429` | Too Many Requests | تجاوز rate limit |
-| `500` | Internal Server Error | خطأ غير متوقع (بدون تفاصيل داخلية) |
-| `502/504` | Bad Gateway / Timeout | فشل الـ API الخارجي |
+| قراءة قائمة / عنصر | `GET` | `200` |
+| إنشاء | `POST` | `201` + العنصر المنشأ في الـ body |
+| تعديل جزئي (نرسل ما تغيّر فقط، و`null` يمسح حقلًا اختياريًا) | `PATCH` | `200` + العنصر بعد التعديل |
+| حذف | `DELETE` | `204` بدون body |
 
-## 4. القوائم: Pagination و Filtering و Sorting
+| الكود | `error` | متى |
+|---|---|---|
+| `400` | `VALIDATION_FAILED` | فشل التحقق من الـ body أو الـ query (مع `details`) |
+| `400` | `BAD_REQUEST` | طلب تالف (JSON غير صالح مثلًا) |
+| `401` | `UNAUTHORIZED` | لا يوجد مستخدم مصادَق |
+| `403` | `FORBIDDEN` | الدور لا يسمح بالإجراء |
+| `404` | `NOT_FOUND` | المورد في المسار غير موجود |
+| `409` | `CONFLICT` أو كود خاص (`SOURCE_DUPLICATE`، `SOURCE_IN_USE`، `POPULATION_DUPLICATE`) | تكرار أو تعارض مع بيانات موجودة |
+| `422` | `BUSINESS_RULE_VIOLATION` أو كود خاص (`VERIFICATION_NOT_PENDING`) | الطلب سليم الشكل لكنه يخالف قاعدة عمل |
+| `429` | `TOO_MANY_REQUESTS` | تجاوز الحد |
+| `500` | `INTERNAL_ERROR` | خطأ غير متوقع (بدون تفاصيل داخلية) |
+| `503` | `SERVICE_UNAVAILABLE` | الخدمة أو الـ API الخارجي غير متاح |
 
-باراميترات موحّدة في كل endpoint قائمة:
+القاعدة الفاصلة: الـ body أو الـ query فاسد أو يشير إلى كيان غير موجود → `400`؛ المسار نفسه يشير إلى مورد غير موجود → `404`؛ صحيح الشكل لكنه يكسر قاعدة عمل → `422`؛ يكرر شيئًا موجودًا → `409`.
 
-| الباراميتر | المعنى | الافتراضي | مثال |
-|---|---|---|---|
-| `page` | رقم الصفحة (يبدأ من 1) | `1` | `page=2` |
-| `limit` | عدد العناصر (الحد الأقصى 100) | `20` | `limit=50` |
-| `sort` | الحقل، و`-` قبله للتنازلي | `name` | `sort=-population` |
-| `q` | بحث نصي | — | `q=بيتين` |
-| فلاتر | اسم الحقل مباشرة | — | `governorate=ramallah` |
+الـ services ترمي أخطاء من `common/errors/domain-errors.ts` (`NotFoundError`، `ConflictError`، `BusinessRuleError`، `ValidationFailedError`) ولا تعرف شيئًا عن HTTP؛ الـ `GlobalExceptionFilter` يحوّلها إلى الشكل الموحد.
 
-مثال: `GET /api/v1/villages?governorate=ramallah&q=بيت&sort=-createdAt&page=1&limit=20`
+## 4. القوائم: pagination و filtering و sorting
 
-## 5. شكل الرد عند النجاح
+| الباراميتر | المعنى | الافتراضي |
+|---|---|---|
+| `page` | رقم الصفحة، يبدأ من 1 | `1` |
+| `limit` | عدد العناصر، الحد الأقصى 100 | `20` |
+| `sort` | حقول camelCase مفصولة بفاصلة، و`-` قبل الحقل للتنازلي | حسب المورد |
+| `q` | بحث نصي (حيث يتوفر) | — |
+| فلاتر | اسم الحقل camelCase | — |
 
-**عنصر واحد:**
+مثال: `GET /api/v1/villages/12/population-records?yearFrom=1922&yearTo=1948&typeOfFigure=census&sort=-referenceYear&page=1&limit=20`
+
+- كل resource يعرّف قائمة بيضاء `..._SORT_FIELDS`، وأي حقل خارجها يرجع `400`. هذا ما يمنع إدخال المستخدم من الوصول إلى `ORDER BY`.
+- الـ DTO يرث من `PaginationQueryDto` ويضيف فلاتره.
+- الترتيب دائمًا ينتهي بـ `id` كفاصل ثابت حتى لا تتكرر العناصر بين الصفحات.
+
+## 5. شكل رد النجاح
+
+**عنصر واحد: الكائن مباشرة بدون غلاف `data`:**
 ```json
 {
-  "data": {
-    "id": "3f2a9c1e-5b7d-4e2a-9f10-aa11bb22cc33",
-    "nameAr": "بيتين",
-    "nameEn": "Beitin",
-    "governorate": "Ramallah and Al-Bireh",
-    "createdAt": "2026-10-17T16:26:00Z",
-    "updatedAt": "2026-10-17T16:26:00Z"
-  }
+  "id": 7,
+  "villageId": 12,
+  "referenceYear": 1945,
+  "population": 640,
+  "typeOfFigure": "census",
+  "sourceId": 3,
+  "notes": null,
+  "conflicting": false,
+  "createdAt": "2026-10-17T16:26:00.000Z",
+  "updatedAt": "2026-10-17T16:26:00.000Z",
+  "verification": { "status": "pending", "verifiedAt": null }
 }
 ```
 
-**قائمة:**
+**قائمة: غلاف `Paginated` الموحد:**
 ```json
 {
-  "data": [ { "id": "...", "nameAr": "بيتين" } ],
-  "meta": {
-    "page": 1,
-    "limit": 20,
-    "total": 134,
-    "totalPages": 7
-  }
+  "data": [ { "id": 7, "referenceYear": 1945, "population": 640 } ],
+  "meta": { "page": 1, "limit": 20, "totalItems": 134, "totalPages": 7 }
 }
 ```
 
-القواعد: دائمًا مفتاح `data` · القوائم دائمًا معها `meta` · لا نرجع مصفوفة مجرّدة · `DELETE` يرجع `204` بدون body.
+القواعد: القوائم دائمًا `{ data, meta }` ولا تُرجع مصفوفة مجردة · `meta.totalItems` (وليس `total`) · العنصر المفرد بدون غلاف · لا تُرجع الـ entity نفسها أبدًا، بل `...Response` عبر دالة تحويل.
 
-## 6. شكل رد الخطأ (موحّد في كل الـ API)
+## 6. شكل رد الخطأ (موحّد، ينتجه `GlobalExceptionFilter`)
 
 ```json
 {
-  "statusCode": 422,
-  "error": "VALIDATION_ERROR",
-  "message": "Validation failed",
+  "statusCode": 400,
+  "error": "VALIDATION_FAILED",
+  "message": "Request validation failed",
   "details": [
-    { "field": "year", "message": "year must not be greater than the current year" },
-    { "field": "value", "message": "value must be a positive integer" }
+    { "field": "referenceYear", "messages": ["referenceYear must not be greater than 2026"] }
   ],
-  "path": "/api/v1/villages/3f2a.../population-records",
-  "timestamp": "2026-10-17T16:26:00Z",
-  "requestId": "a1b2c3d4-0000-4000-8000-123456789abc"
+  "requestId": "4b1f…",
+  "timestamp": "2026-10-17T16:26:00.000Z",
+  "path": "/api/v1/villages/12/population-records"
 }
 ```
 
 | الحقل | الوصف |
 |---|---|
-| `statusCode` | نفس HTTP status |
+| `statusCode` | نفس الـ HTTP status |
 | `error` | كود ثابت يقرؤه البرنامج (SCREAMING_SNAKE_CASE) |
-| `message` | وصف مفهوم للإنسان |
-| `details` | اختياري، يُستخدم في أخطاء التحقق فقط |
-| `path` | المسار الذي حدث فيه الخطأ |
-| `timestamp` | وقت الخطأ |
-| `requestId` | نفس معرّف تتبع الطلب في الـ logs (مرتبط بعمل الشخص 1) |
+| `message` | وصف للإنسان وقد يتغيّر |
+| `details` | اختياري: مصفوفة `{ field, messages[] }` (`messages` مصفوفة، و`field` مسار منقّط مثل `names.0.value`) |
+| `requestId` | يطابق معرّف الطلب في الـ logs |
+| `timestamp` · `path` | وقت الخطأ ومسار الطلب |
 
-**أكواد `error` المعتمدة:** `BAD_REQUEST` · `VALIDATION_ERROR` · `UNAUTHORIZED` · `TOKEN_EXPIRED` · `FORBIDDEN` · `NOT_FOUND` · `CONFLICT` · `RATE_LIMITED` · `EXTERNAL_SERVICE_UNAVAILABLE` · `INTERNAL_ERROR`
+ممنوع: stack trace أو رسائل قاعدة البيانات الخام أو بيانات حساسة في الخطأ. الـ `ValidationPipe` العام يرفض الحقول غير المعرّفة (`forbidNonWhitelisted`)، فأي حقل زائد في الـ body يرجع `400`.
 
-ممنوع: إرجاع stack trace، أو رسائل قاعدة البيانات الخام، أو بيانات حساسة داخل الخطأ.
+## 7. المصادقة والصلاحيات
 
-## 7. المصادقة في التوثيق
+- الطلبات المحمية: `Authorization: Bearer <accessToken>`. وحدة auth (الشخص 1) تضع `request.user = { id, roles }`.
+- الـ endpoint المحمي يُعلَن بـ `@RequirePermission(resource, action)`؛ بدون decorator يكون عامًا.
+- المصدر الوحيد للقواعد هو `permission-policy.ts` (يمكن قراءته من `GET /api/v1/permissions`):
 
-- كل الطلبات المحمية: `Authorization: Bearer <accessToken>`
-- رد `POST /auth/login`:
-```json
-{ "data": { "accessToken": "...", "refreshToken": "...", "expiresIn": 900 } }
-```
-- جدول الصلاحيات (يُحدَّث بعد اتفاق اليوم الأول): `admin` · `editor` · `reviewer` · `contributor`
-- كل endpoint في API-Dog يذكر الدور المطلوب في وصفه.
+| الإجراء | الأدوار المسموحة (بيانات القرى) |
+|---|---|
+| `read` | الجميع (عام) |
+| `create` | contributor ، editor ، admin |
+| `update` | editor ، admin |
+| `delete` | admin |
+| `verify` | reviewer ، admin |
 
-## 8. إعداد API-Dog (قائمة الخطوات)
+- لا يوجد token أو مستخدم → `401`؛ الدور لا يسمح → `403`.
 
-1. إنشاء مشروع **Qaryati API** ثم Base URL: `{{baseUrl}}/api/v1` مع بيئتين: `local` و `production`.
-2. إضافة **Schemas مشتركة** لمرة واحدة وإعادة استخدامها: `PaginationMeta`، `ErrorResponse`، `ValidationErrorDetail`.
-3. تعريف **Security Scheme** من نوع Bearer JWT وربطه بكل الـ endpoints المحمية.
-4. تقسيم المجلدات: Auth · Users · Villages · Population · History & Heritage · Economy & Facilities · Sources · Audit.
-5. لكل endpoint: وصف، الدور المطلوب، request schema، مثال نجاح، وأمثلة أخطاء (`401` `403` `404` `422`).
-6. تفعيل وضع المراجعة: أي عضو يضيف endpoint أثناء عمله، وأنت تراجع التسمية والشكل.
+## 8. إعداد API-Dog
 
-## 9. قائمة مراجعة لكل endpoint جديد (تستخدمها في مراجعة الـ PRs)
+1. مشروع **Qaryati API**، متغير `{{baseUrl}}` = `http://localhost:3000/api/v1` (راجع المنفذ في `.env.example`) مع بيئتي `local` و`production`.
+2. Schemas مشتركة تُعاد استخدامها: `PageMeta` (`page, limit, totalItems, totalPages`)، `ErrorResponse`، `ErrorDetail`، `VerificationSummary`.
+3. Security Scheme من نوع Bearer JWT مربوط بالـ endpoints المحمية فقط.
+4. مجلدات: Sources · Verifications · Permissions · Population · وبقية الموارد عند اكتمالها.
+5. لكل endpoint: وصف، الدور المطلوب (من الجدول أعلاه)، request schema، مثال نجاح، وأمثلة أخطاء (`400` `401` `403` `404` وحسب الحالة `409` `422`).
+6. استورد الأمثلة من ردود حقيقية للـ API المحلي لا من ملفات يدوية، حتى يطابق التوثيق الكود.
 
-- [ ] المسار جمع، kebab-case، تحت `/api/v1`
-- [ ] الـ method والـ status code صحيحان
-- [ ] الرد داخل `data` (و`meta` للقوائم)
-- [ ] الأخطاء بالشكل الموحّد وبكود `error` من القائمة
-- [ ] باراميترات القوائم بالأسماء المعتمدة
-- [ ] موثّق في API-Dog مع أمثلة
+## 9. قائمة مراجعة لكل endpoint جديد (للـ PRs)
 
-## 10. أمور تحتاج اتفاق الفريق
+- [ ] المسار جمع kebab-case، بدون `api/v1` داخل الـ controller
+- [ ] الـ method والـ status code صحيحان (`201` للإنشاء، `204` للحذف)
+- [ ] القائمة ترجع `{ data, meta }`، والعنصر المفرد بدون غلاف، وكلاهما `...Response` وليس entity
+- [ ] DTOs بـ camelCase، وقائمة بيضاء للـ sort، والـ query يرث `PaginationQueryDto`
+- [ ] الأخطاء من `domain-errors` فقط (لا `throw new Error` ولا `HttpException` مباشرة للقواعد)
+- [ ] `@RequirePermission` على كل كتابة، والمورد مذكور في `CONTENT_RESOURCES`
+- [ ] الكتابة داخل transaction مع `verification.request / markChanged / remove`
+- [ ] اختبارات unit للـ service، وتوثيق في API-Dog مع أمثلة
 
-- هل نعتمد `limit` أم `pageSize`؟ (المقترح: `limit`)
-- هل نستخدم soft delete للقرى؟ (المقترح: نعم، بسبب التدقيق)
-- اللغة: هل الحقول ثنائية (`nameAr`/`nameEn`) أم جدول ترجمات؟ (قرار الشخص 2)
+## 10. نقاط مفتوحة للفريق
 
-> يُكتب ADR قصير باسم "ADR-002: API conventions and response envelope" يشرح لماذا اخترنا غلاف `data/meta` والبدائل المرفوضة.
+- موافق عليها في الكود: `limit` وsoft delete غير مستخدم حاليًا (الحذف الفعلي مع سجل المراجعة)؛ إن أردتم soft delete يلزم قرار جماعي وعمود `deleted_at`.
+- الحقول الثنائية: القرار الحالي في الكود أعمدة منفصلة (`name_origin_ar` / `name_origin_eng`) والرد يجمعها في كائن `{ ar, en }`.
