@@ -130,7 +130,42 @@ For missing data:
 |---|---|---|
 | Sources, review workflow, audit log (decisions 1, 3, 5, 8) | `feature/sources-provenance`, `feature/audit-log` | Done |
 | External suggestions with confirmation (decision 11) | `feature/external-api` | Done (suggestion endpoints); the village form uses them |
-| Population conflicts and source required (decisions 2, 8) | `feature/population` | Done in the population module; it must be moved into `backend/src/modules/` and registered |
-| Distance and event conflicts, plausibility checks (decisions 2, 4) | `feature/geography`, `feature/history-heritage` | To do, when the modules are built |
-| Publishing minimum, completeness list, public view rules (decisions 6, 9, 10) | `feature/villages` (village profile) | To do |
-| Reviewer view of all open conflicts across data types | `feature/sources-provenance` | To do after the population module is on `main` |
+| Population conflicts and source required (decisions 2, 8) | `feature/population` | Done ([ADR-0009](0009-population-records.md)); population changes are written to the audit log |
+| Event date conflicts (decision 2) | `feature/history-heritage` | Done ([ADR-0010](0010-history-heritage-events-and-landmarks.md)) |
+| Completeness list in the village profile (decision 10) | `feature/villages` | Done (`missing` in `GET /villages/{id}/profile`) |
+| Reviewer and editor reports across all villages: conflicts, plausibility checks (decision 4), missing data (decision 10) | `feature/sources-provenance` (`data-quality` module) | Done (see below) |
+| Distance conflicts and checks on new relations; elevation compared with the geo provider (decisions 2, 4) | `feature/geography` | To do when the module is built. The reports already check the relations that exist in the database |
+| Publishing minimum (decision 9); public view rules (decision 6) | `feature/villages` | To do with creating and editing villages |
+
+## Implementation: data-quality reports
+
+The `data-quality` module (`backend/src/modules/data-quality`, API: [docs/api/data-quality.md](../api/data-quality.md))
+gives the people who curate the data one place to find what needs attention, across all villages:
+
+| Endpoint | For | What it lists |
+|---|---|---|
+| `GET /data-quality/conflicts` | reviewers | Facts with more than one value (population per year and kind, event date per title, distance per pair of villages), each value with its source, review status and **its latest audit-log entry: who entered or last changed it, and when** |
+| `GET /data-quality/issues` | reviewers, editors | Plausibility checks: coordinates outside historic Palestine, population jumps over ten times, distances shorter than the straight line or more than 1.5 times longer, a village listed as near itself |
+| `GET /data-quality/incomplete` | editors | Villages with undocumented fields (same names as the profile's `missing`) |
+| `GET /data-quality/summary` | all three | Counts of the above |
+
+How it fits the decisions:
+
+- **Read-only.** A reviewer resolves a conflict with the existing workflow: verify the trusted value and
+  reject the others with a reason (`PATCH /verifications/{id}`). A conflict is **open** while more than
+  one value is not rejected; once resolved it leaves the default list (`status=all` still shows it).
+  Every step is in the audit log: who entered each value, and who decided.
+- **Linked to the audit log.** Each value shows its latest audit entry, so the reviewer sees who
+  entered a disputed figure without opening another page. For this, population changes are now written
+  to the audit log in the same transaction, like the other content modules.
+- **One query per report**, in raw SQL with bound parameters, because the per-village services of the
+  content modules cannot answer "every conflict in the database" without loading every record.
+  Conflict queries first group the content table alone and only then join the review status for the few
+  facts found. Page and total come from one query (`COUNT(*) OVER ()`).
+- **Measured** on the large synthetic seed (20,008 villages, 160,026 population figures, 60,017 events):
+  conflicts about 0.2 s, issues about 1.2 s (the population-jump window over every figure), incomplete
+  villages about 15 ms, any report for one village under 10 ms. The summary runs every report, so it is
+  cached for one minute.
+- **Limit:** records loaded from the seed scripts have no review entry, so a reviewer cannot reject
+  them through the API; they show `verification: null`. Adding `verification` rows to the seed (or
+  queueing the records once) removes this gap.
