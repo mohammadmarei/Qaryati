@@ -10,6 +10,7 @@ Reading is public.
 | GET | `/villages` | 200 |
 | GET | `/villages/:id` | 200 |
 | GET | `/villages/:id/names` | 200 |
+| GET | `/villages/:id/profile` | 200 |
 | GET | `/governorates` | 200 |
 
 ## `GET /villages`
@@ -47,6 +48,32 @@ Reading is public.
 Behind the index is a normalised `village.search_text` column. It is filled when the app starts for
 every village that has none yet (for example villages added by the seed script). Code that changes a
 village's names must call `VillageSearchIndex.refresh(villageId)` after the change is saved.
+
+## `GET /villages/:id/profile`
+
+The whole village page in one response: use it instead of one request per section
+([ADR-0011](../adr/0011-performance-search-and-village-profile.md)).
+
+```json
+{
+  "village": { "id": 3, "current_name": "بتير", "governorate": { "...": "..." }, "names": [ "..." ] },
+  "population": { "data": [ "..." ], "meta": { "page": 1, "limit": 100, "totalItems": 3, "totalPages": 1 } },
+  "historicalEvents": { "data": [ "..." ], "meta": { "...": "..." } },
+  "landmarks": { "data": [ "..." ], "meta": { "...": "..." } },
+  "facilities": { "data": [ "..." ], "meta": { "...": "..." } },
+  "economicActivities": { "data": [ "..." ], "meta": { "...": "..." } },
+  "agriculturalProducts": { "data": [ "..." ], "meta": { "...": "..." } },
+  "missing": ["elevation", "landArea"],
+  "generatedAt": "2026-10-29T18:20:00.000Z"
+}
+```
+
+- Each section has the same items and order as its own endpoint (for example
+  `GET /villages/:id/historical-events`), up to 100 items; `meta.totalItems` says whether there are more.
+- `missing` lists what is not documented yet: `coordinates`, `governorate`, `elevation`, `landArea`,
+  `population`, `history` (ADR-0008, decision 10).
+- The profile is cached for **30 seconds**: a change shows on it after at most 30 s (the section
+  endpoints show it at once). Headers: `Cache-Control: public, max-age=30`, `X-Cache: HIT` or `MISS`.
 
 ## Errors
 

@@ -7,3 +7,4 @@ export { VillageAgriculturalProduct } from './entities/village-agricultural-prod
 export { EconomicActivitiesService } from './economic-activities/economic-activities.service';
 export { FacilitiesService } from './facilities/facilities.service';
 export { AgriculturalProductsService } from './agriculture/agricultural-products.service';
+export { VillageProductsService } from './agriculture/village-products.service';
