@@ -7,6 +7,7 @@ import { AuditLogModule } from './modules/audit-log';
 import { AuthModule } from './modules/auth';
 import { EconomyFacilitiesModule } from './modules/economy-facilities';
 import { GeoProviderModule } from './modules/geo-provider';
+import { PopulationModule } from './modules/population';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
 import { VillageApiModule } from './modules/village/village.module';
@@ -18,7 +19,6 @@ import { VillageRelation } from './village-relations/village-relation.entity';
 import { Governorate } from './governorates/governorate.entity';
 import { HistoricalEvent } from './historical-events/historical-event.entity';
 import { Landmark } from './landmarks/landmark.entity';
-import { PopulationRecord } from './population-records/population-record.entity';
 import { VillageName } from './village-names/village-name.entity';
 
 const entities = [
@@ -26,7 +26,6 @@ const entities = [
   Governorate,
   HistoricalEvent,
   Landmark,
-  PopulationRecord,
   VillageName,
 ];
 
@@ -50,6 +49,7 @@ const entities = [
     VillageApiModule,
     GovernorateModule,
     EconomyFacilitiesModule,
+    PopulationModule,
   ],
 })
 export class AppModule {}

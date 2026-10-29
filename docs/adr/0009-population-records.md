@@ -1,9 +1,8 @@
-# ADR-0005: Population records — validation and consistency rules
+# ADR-0009: Population records — validation and consistency rules
 
 - Status: Proposed
 - Date: 2026-10-17
 - Owner: Person 3 (`feature/population`)
-- Note: check `docs/adr/` for the next free number and rename this file if 0005 is already taken.
 
 ## Context
 

@@ -445,3 +445,4 @@ everyone.
 | [0006](../adr/0006-audit-log-in-the-same-transaction.md) | Audit log: written in the same transaction, changed fields only, secrets redacted, read-only API |
 | [0007](../adr/0007-external-geo-provider-port-adapter.md) | External geo provider: Open-Meteo behind a port, with timeout, retry, circuit breaker and cache |
 | [0008](../adr/0008-conflicting-and-incomplete-data.md) | Conflicting and incomplete data: keep every value with its source, flag disagreements, never invent missing values |
+| [0009](../adr/0009-population-records.md) | Population records: validation and consistency rules for population figures |
