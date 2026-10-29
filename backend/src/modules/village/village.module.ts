@@ -7,9 +7,11 @@ import { VillageController } from './village.controller';
 import { VillageRepository } from './village.repository';
 import { VillageService } from './village.service';
 import { VillageSearchIndex } from './search/village-search-index';
+import { AuditLogModule } from '../audit-log';
+import { SourcesProvenanceModule } from '../sources-provenance';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Village, VillageName, Governorate])],
+  imports: [TypeOrmModule.forFeature([Village, VillageName, Governorate]), SourcesProvenanceModule, AuditLogModule],
   controllers: [VillageController],
   providers: [VillageRepository, VillageService, VillageSearchIndex],
   exports: [VillageService, VillageRepository, VillageSearchIndex],

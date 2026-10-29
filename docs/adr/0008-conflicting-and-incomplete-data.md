@@ -135,7 +135,8 @@ For missing data:
 | Completeness list in the village profile (decision 10) | `feature/villages` | Done (`missing` in `GET /villages/{id}/profile`) |
 | Reviewer and editor reports across all villages: conflicts, plausibility checks (decision 4), missing data (decision 10) | `feature/sources-provenance` (`data-quality` module) | Done (see below) |
 | Distance conflicts and checks on new relations; elevation compared with the geo provider (decisions 2, 4) | `feature/geography` | To do when the module is built. The reports already check the relations that exist in the database |
-| Publishing minimum (decision 9); public view rules (decision 6) | `feature/villages` | To do with creating and editing villages |
+| Publishing minimum (decision 9) | `feature/villages` | Done (`POST/PATCH/DELETE /villages`, see [villages API](../api/villages.md)) |
+| Public view rules (decision 6) | `feature/villages` | Open: village reads still return drafts |
 
 ## Implementation: data-quality reports
 

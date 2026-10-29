@@ -1,7 +1,7 @@
 # Villages API (list, search, details)
 
 Base URL: `/api/v1`. Errors use the single error format (architecture document, section 6.1).
-Reading is public.
+Reading is public. Writing needs a signed-in role ([ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)).
 
 ## Endpoints
 
@@ -12,6 +12,9 @@ Reading is public.
 | GET | `/villages/:id/names` | 200 |
 | GET | `/villages/:id/profile` | 200 |
 | GET | `/governorates` | 200 |
+| POST | `/villages` | 201 |
+| PATCH | `/villages/:id` | 200 |
+| DELETE | `/villages/:id` | 204 |
 
 ## `GET /villages`
 
@@ -75,9 +78,37 @@ The whole village page in one response: use it instead of one request per sectio
 - The profile is cached for **30 seconds**: a change shows on it after at most 30 s (the section
   endpoints show it at once). Headers: `Cache-Control: public, max-age=30`, `X-Cache: HIT` or `MISS`.
 
+## Writing villages
+
+| Endpoint | Who | Notes |
+|---|---|---|
+| `POST /villages` | contributor, editor, admin | Only `currentName` is required. The village is always created as `draft` |
+| `PATCH /villages/:id` | editor, admin | Send only what changes; `null` clears an optional field. `recordStatus` can be `draft` or `published` |
+| `DELETE /villages/:id` | admin | Refused while the village has content |
+
+Body fields (camelCase): `currentName`, `englishName`, `nameOriginAr`, `nameOriginEng`, `arabicDescription`,
+`engDescription`, `historicalOverviewAr`, `historicalOverviewEng`, `latitude`, `longitude`, `governorateId`,
+`administrativeArea`, `elevationMeters`, `landAreaDunums`, `image`, `altImage`. Both calls return the same
+object as `GET /villages/:id`.
+
+Rules (ADR-0008):
+
+- **Publishing minimum:** `recordStatus: "published"` needs a name, a governorate and coordinates. Otherwise `422`
+  `VILLAGE_INCOMPLETE` with the missing fields in `details`. A published village cannot lose them either.
+- **Coordinates come together:** `latitude` and `longitude` are both set or both cleared (`400`).
+  Ranges: latitude -90 to 90, longitude -180 to 180, elevation -500 to 9000 m (negative values are real near the Dead Sea), area 0 or more.
+- **Missing is `null`**, never `0` or an empty string.
+- **Duplicates:** same name in the same governorate is `409` `VILLAGE_DUPLICATE`.
+- **Unknown `governorateId`** is `400` on that field.
+- **Review and audit:** a new or changed village goes to the review queue (`pending`) and the change is written to the audit log with the old and new value, in the same transaction.
+- **Search:** changing `currentName` or `englishName` refreshes the village's search text.
+- **Delete:** `409` `VILLAGE_HAS_CONTENT` while population, events, landmarks, facilities, activities, crops or relations exist; remove those first. Alternative names go with the village.
+
 ## Errors
 
 | Status | `error` | When |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` / `BAD_REQUEST` | Invalid query, unknown `sortBy`, search without a 2-letter word, non-numeric id |
 | 404 | `NOT_FOUND` | Unknown village |
+| 409 | `VILLAGE_DUPLICATE` / `VILLAGE_HAS_CONTENT` | Same name in the governorate; delete with content left |
+| 422 | `VILLAGE_INCOMPLETE` | Publishing without name, governorate or coordinates |
