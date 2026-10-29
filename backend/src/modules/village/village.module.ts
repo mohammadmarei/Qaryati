@@ -6,11 +6,12 @@ import { Governorate } from '../../governorates/governorate.entity';
 import { VillageController } from './village.controller';
 import { VillageRepository } from './village.repository';
 import { VillageService } from './village.service';
+import { VillageSearchIndex } from './search/village-search-index';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Village, VillageName, Governorate])],
   controllers: [VillageController],
-  providers: [VillageRepository, VillageService],
-  exports: [VillageService, VillageRepository],
+  providers: [VillageRepository, VillageService, VillageSearchIndex],
+  exports: [VillageService, VillageRepository, VillageSearchIndex],
 })
 export class VillageApiModule {}

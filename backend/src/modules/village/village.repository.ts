@@ -4,6 +4,7 @@ import { Village } from './entities/village.entity';
 import { VillageName } from '../../village-names/village-name.entity';
 import { Governorate } from '../../governorates/governorate.entity';
 import { QueryVillagesDto } from './dto/query-villages.dto';
+import { toFulltextQuery } from './search/search-normalization';
 
 export interface VillagePage {
   page: number;
@@ -38,18 +39,11 @@ export class VillageRepository {
   async findPage(query: QueryVillagesDto, page: VillagePage): Promise<[Village[], number]> {
     const qb = this.villages().createQueryBuilder('village');
 
-    if (query.search?.trim()) {
-      const search = `%${escapeLike(query.search.trim())}%`;
-      qb.andWhere(
-        `(village.current_name LIKE :search
-          OR village.english_name LIKE :search
-          OR EXISTS (
-            SELECT 1 FROM village_name vn
-            WHERE vn.village_id = village.id
-              AND (vn.ar_name LIKE :search OR vn.eng_name LIKE :search)
-          ))`,
-        { search },
-      );
+    // FULLTEXT ngram search over the normalised names (ADR-0003): it uses ft_village_search instead of
+    // scanning every village and its names with LIKE '%…%'. The service has already checked the term.
+    const fulltext = query.search?.trim() ? toFulltextQuery(query.search) : null;
+    if (fulltext) {
+      qb.andWhere('MATCH(village.search_text) AGAINST (:fulltext IN BOOLEAN MODE)', { fulltext });
     }
 
     if (query.governorateId !== undefined && query.governorateId !== '') {
@@ -63,12 +57,17 @@ export class VillageRepository {
       });
     }
 
-    const requestedSort = query.sortBy ?? 'current_name';
-    const sortColumn = SORT_COLUMNS[requestedSort] ?? SORT_COLUMNS.current_name;
     const order = query.order?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
 
+    if (fulltext && query.sortBy === undefined) {
+      // A search without an explicit sort returns the best matches first.
+      qb.orderBy('MATCH(village.search_text) AGAINST (:fulltext IN BOOLEAN MODE)', 'DESC');
+    } else {
+      const sortColumn = SORT_COLUMNS[query.sortBy ?? 'current_name'] ?? SORT_COLUMNS.current_name;
+      qb.orderBy(sortColumn, order);
+    }
     // Keep a deterministic secondary order when multiple rows share the same value.
-    qb.orderBy(sortColumn, order).addOrderBy('village.id', 'ASC');
+    qb.addOrderBy('village.id', 'ASC');
     qb.skip((page.page - 1) * page.limit).take(page.limit);
 
     return qb.getManyAndCount();

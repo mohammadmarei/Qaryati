@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { VillageRepository } from './village.repository';
 import { QueryVillagesDto } from './dto/query-villages.dto';
+import { MIN_SEARCH_WORD_LENGTH, toFulltextQuery } from './search/search-normalization';
 
 @Injectable()
 export class VillageService {
@@ -15,6 +16,12 @@ export class VillageService {
       if (!Number.isInteger(governorateId) || governorateId < 1) {
         throw new BadRequestException('governorateId must be a positive integer');
       }
+    }
+
+    if (query.search?.trim() && toFulltextQuery(query.search) === null) {
+      throw new BadRequestException(
+        `search needs at least one word of ${MIN_SEARCH_WORD_LENGTH} or more letters`,
+      );
     }
 
     const [villages, total] = await this.villageRepository.findPage(query, { page, limit });

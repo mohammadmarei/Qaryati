@@ -105,6 +105,10 @@ export class Village {
 
   @Column({ type: 'varchar', length: 20, nullable: true })
   feature_to_homepage: string | null;
+
+  /** Normalised names behind the FULLTEXT search index; filled by VillageSearchIndex, never returned by the API. */
+  @Column({ type: 'text', nullable: true, select: false })
+  search_text: string | null;
   
   @OneToMany(
     () => VillageRelation,
