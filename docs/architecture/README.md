@@ -447,3 +447,4 @@ everyone.
 | [0008](../adr/0008-conflicting-and-incomplete-data.md) | Conflicting and incomplete data: keep every value with its source, flag disagreements, never invent missing values |
 | [0009](../adr/0009-population-records.md) | Population records: validation and consistency rules for population figures |
 | [0010](../adr/0010-history-heritage-events-and-landmarks.md) | History and heritage: dated timeline with undated events last, conflicting dates flagged, one landmark record per place |
+| [0011](../adr/0011-performance-search-and-village-profile.md) | Performance: single-query FULLTEXT search with `COUNT(*) OVER ()`, and a 30 s cached village profile endpoint |
