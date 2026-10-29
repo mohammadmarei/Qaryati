@@ -8,6 +8,7 @@ import {
   ValidationFailedError,
   type Paginated,
 } from '../../common';
+import { AuditLogService } from '../audit-log';
 import { SourcesService, VerificationService } from '../sources-provenance';
 import type { CreatePopulationRecordDto } from './dto/create-population-record.dto';
 import {
@@ -35,7 +36,8 @@ import { PopulationRepository } from './population.repository';
  * - the same village, year, source and kind of figure is not stored twice (409);
  * - different sources may report different values for the same year: both are kept,
  *   flagged `conflicting`, and never overwrite each other;
- * - every new or changed record goes to the review queue, in the same transaction;
+ * - every new or changed record goes to the review queue, and every change is written to the
+ *   audit log, in the same transaction (ADR-0006), so each conflicting value shows who entered it;
  * - a record cannot move to another village.
  */
 @Injectable()
@@ -47,6 +49,7 @@ export class PopulationService {
     private readonly records: PopulationRepository,
     private readonly sources: SourcesService,
     private readonly verification: VerificationService,
+    private readonly audit: AuditLogService,
   ) {}
 
   /** Population history of one village, oldest first unless `sort` says otherwise. */
@@ -137,6 +140,10 @@ export class PopulationService {
     const saved = await this.dataSource.transaction(async (manager) => {
       const created = await this.records.save(record, manager);
       await this.verification.request('population-record', created.id, manager);
+      await this.audit.record(
+        { entityType: 'population-record', entityId: created.id, action: 'create', after: created },
+        manager,
+      );
       return created;
     });
 
@@ -153,6 +160,7 @@ export class PopulationService {
     dto: UpdatePopulationRecordDto,
   ): Promise<PopulationRecordResponse> {
     const record = await this.findOrFail(id);
+    const before = { ...record };
 
     if (dto.sourceId !== undefined) await this.assertSource(dto.sourceId);
     if (dto.referenceYear !== undefined)
@@ -167,6 +175,10 @@ export class PopulationService {
     await this.dataSource.transaction(async (manager) => {
       await this.records.save(record, manager);
       await this.verification.markChanged('population-record', id, manager);
+      await this.audit.record(
+        { entityType: 'population-record', entityId: id, action: 'update', before, after: record },
+        manager,
+      );
     });
 
     this.logger.log({
@@ -178,11 +190,15 @@ export class PopulationService {
   }
 
   async remove(id: number): Promise<void> {
-    await this.findOrFail(id);
+    const record = await this.findOrFail(id);
 
     await this.dataSource.transaction(async (manager) => {
       await this.verification.remove('population-record', id, manager);
       await this.records.delete(id, manager);
+      await this.audit.record(
+        { entityType: 'population-record', entityId: id, action: 'delete', before: record },
+        manager,
+      );
     });
 
     this.logger.log({ msg: 'Population record deleted', recordId: id });

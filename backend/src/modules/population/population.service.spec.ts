@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { DataSource } from 'typeorm';
+import type { AuditLogService } from '../audit-log';
 import {
   ConflictError,
   NotFoundError,
@@ -32,6 +33,7 @@ describe('PopulationService', () => {
   let repo: jest.Mocked<PopulationRepository>;
   let sources: jest.Mocked<SourcesService>;
   let verification: jest.Mocked<VerificationService>;
+  let audit: jest.Mocked<AuditLogService>;
   let service: PopulationService;
   const manager = { tx: true };
 
@@ -65,7 +67,8 @@ describe('PopulationService', () => {
     const dataSource = {
       transaction: jest.fn((fn: (m: unknown) => unknown) => fn(manager)),
     } as unknown as DataSource;
-    service = new PopulationService(dataSource, repo, sources, verification);
+    audit = { record: jest.fn() } as unknown as jest.Mocked<AuditLogService>;
+    service = new PopulationService(dataSource, repo, sources, verification, audit);
   });
 
   describe('create', () => {
@@ -198,6 +201,39 @@ describe('PopulationService', () => {
         manager,
       );
       expect(repo.delete).toHaveBeenCalledWith(7, manager);
+    });
+  });
+
+  describe('audit log', () => {
+    it('records a new figure with the whole record, in the same transaction', async () => {
+      await service.create(12, { referenceYear: 1945, population: 640, sourceId: 3, typeOfFigure: 'census' });
+      expect(audit.record).toHaveBeenCalledWith(
+        { entityType: 'population-record', entityId: 42, action: 'create', after: expect.objectContaining({ population: 640 }) },
+        manager,
+      );
+    });
+
+    it('gives the audit log the record before and after a change', async () => {
+      await service.update(7, { population: 700 });
+      const [change, tx] = audit.record.mock.calls[0];
+      expect(tx).toBe(manager);
+      expect(change).toMatchObject({ entityType: 'population-record', entityId: 7, action: 'update' });
+      expect(change.before).toMatchObject({ population: 640 });
+      expect(change.after).toMatchObject({ population: 700 });
+    });
+
+    it('keeps the last version of a deleted figure', async () => {
+      await service.remove(7);
+      expect(audit.record).toHaveBeenCalledWith(
+        { entityType: 'population-record', entityId: 7, action: 'delete', before: expect.objectContaining({ population: 640 }) },
+        manager,
+      );
+    });
+
+    it('writes nothing when the change is rejected', async () => {
+      repo.findDuplicate.mockResolvedValue({ id: 8 } as PopulationRecord);
+      await expect(service.update(7, { population: 1 })).rejects.toBeInstanceOf(ConflictError);
+      expect(audit.record).not.toHaveBeenCalled();
     });
   });
 
