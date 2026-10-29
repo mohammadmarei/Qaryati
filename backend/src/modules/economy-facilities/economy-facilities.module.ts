@@ -56,6 +56,6 @@ import { VillageLookup } from './support/village-lookup';
     VillageProductsRepository,
     VillageProductsService,
   ],
-  exports: [EconomicActivitiesService, FacilitiesService, AgriculturalProductsService],
+  exports: [EconomicActivitiesService, FacilitiesService, AgriculturalProductsService, VillageProductsService],
 })
 export class EconomyFacilitiesModule {}

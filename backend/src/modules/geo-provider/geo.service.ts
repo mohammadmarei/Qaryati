@@ -4,7 +4,7 @@ import { GeoProviderUnavailableError, GeoRequestFailed } from './geo-errors';
 import { GEO_PROVIDER, type GeoPlace, type GeoPoint, type GeoProvider } from './geo-provider.port';
 import { isInPalestine } from './geo-region';
 import { CircuitBreaker } from './resilience/circuit-breaker';
-import { TtlCache } from './resilience/ttl-cache';
+import { TtlCache } from '../../common';
 
 export interface PlaceSearchOptions {
   language?: 'ar' | 'en';

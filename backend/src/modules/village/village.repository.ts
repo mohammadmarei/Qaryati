@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { Village } from './entities/village.entity';
 import { VillageName } from '../../village-names/village-name.entity';
 import { Governorate } from '../../governorates/governorate.entity';
@@ -37,14 +37,12 @@ export class VillageRepository {
   }
 
   async findPage(query: QueryVillagesDto, page: VillagePage): Promise<[Village[], number]> {
-    const qb = this.villages().createQueryBuilder('village');
-
     // FULLTEXT ngram search over the normalised names (ADR-0003): it uses ft_village_search instead of
     // scanning every village and its names with LIKE '%…%'. The service has already checked the term.
     const fulltext = query.search?.trim() ? toFulltextQuery(query.search) : null;
-    if (fulltext) {
-      qb.andWhere('MATCH(village.search_text) AGAINST (:fulltext IN BOOLEAN MODE)', { fulltext });
-    }
+    if (fulltext) return this.searchPage(fulltext, query, page);
+
+    const qb = this.villages().createQueryBuilder('village');
 
     if (query.governorateId !== undefined && query.governorateId !== '') {
       const governorateId = Number(query.governorateId);
@@ -58,19 +56,74 @@ export class VillageRepository {
     }
 
     const order = query.order?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
-
-    if (fulltext && query.sortBy === undefined) {
-      // A search without an explicit sort returns the best matches first.
-      qb.orderBy('MATCH(village.search_text) AGAINST (:fulltext IN BOOLEAN MODE)', 'DESC');
-    } else {
-      const sortColumn = SORT_COLUMNS[query.sortBy ?? 'current_name'] ?? SORT_COLUMNS.current_name;
-      qb.orderBy(sortColumn, order);
-    }
+    const sortColumn = SORT_COLUMNS[query.sortBy ?? 'current_name'] ?? SORT_COLUMNS.current_name;
     // Keep a deterministic secondary order when multiple rows share the same value.
-    qb.addOrderBy('village.id', 'ASC');
+    qb.orderBy(sortColumn, order).addOrderBy('village.id', 'ASC');
     qb.skip((page.page - 1) * page.limit).take(page.limit);
 
     return qb.getManyAndCount();
+  }
+
+  /**
+   * Search page and total in one pass over the FULLTEXT index (ADR-0003: "ranking, pagination in one
+   * query"). `COUNT(*) OVER ()` gives the total of the same match set the page is cut from, so MySQL runs
+   * the phrase search once instead of once for the page and again for a separate COUNT; with a common
+   * word that matches every village this halves the database time (feature/performance report).
+   * Only ids leave the ranking step; the full rows of the page are then read by primary key.
+   *
+   * Raw SQL with bound parameters only: the sort column comes from the SORT_COLUMNS whitelist.
+   */
+  private async searchPage(
+    fulltext: string,
+    query: QueryVillagesDto,
+    page: VillagePage,
+  ): Promise<[Village[], number]> {
+    const where = ['MATCH(v.search_text) AGAINST (? IN BOOLEAN MODE)'];
+    const params: unknown[] = [fulltext, fulltext];
+
+    if (query.governorateId !== undefined && query.governorateId !== '') {
+      where.push('v.governorate_id = ?');
+      params.push(Number(query.governorateId));
+    }
+    if (query.administrativeArea?.trim()) {
+      where.push('v.administrative_area LIKE ?');
+      params.push(`%${escapeLike(query.administrativeArea.trim())}%`);
+    }
+
+    // Without an explicit sort the best matches come first.
+    const order = query.order?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+    const sortColumn =
+      query.sortBy === undefined
+        ? null
+        : (SORT_COLUMNS[query.sortBy] ?? SORT_COLUMNS.current_name).replace('village.', 'v.');
+    const orderBy = sortColumn ? `m.sort_value ${order}, m.id ASC` : 'm.score DESC, m.id ASC';
+
+    const rows: { id: number | string; total: number | string }[] = await this.dataSource.manager.query(
+      `SELECT m.id, m.total
+         FROM (SELECT v.id,
+                      MATCH(v.search_text) AGAINST (? IN BOOLEAN MODE) AS score,
+                      ${sortColumn ?? 'NULL'} AS sort_value,
+                      COUNT(*) OVER () AS total
+                 FROM village v
+                WHERE ${where.join(' AND ')}) m
+        ORDER BY ${orderBy}
+        LIMIT ? OFFSET ?`,
+      [...params, page.limit, (page.page - 1) * page.limit],
+    );
+
+    if (rows.length === 0) {
+      // Past the last page there is no row to carry the total; count separately only in that case.
+      const [{ total }]: { total: number | string }[] = await this.dataSource.manager.query(
+        `SELECT COUNT(*) AS total FROM village v WHERE ${where.join(' AND ')}`,
+        params.slice(1),
+      );
+      return [[], Number(total)];
+    }
+
+    const ids = rows.map((r) => Number(r.id));
+    const villages = await this.villages().findBy({ id: In(ids) });
+    const byId = new Map(villages.map((v) => [v.id, v]));
+    return [ids.map((id) => byId.get(id)).filter((v): v is Village => v !== undefined), Number(rows[0].total)];
   }
 
   findById(id: number): Promise<Village | null> {
