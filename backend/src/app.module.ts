@@ -12,6 +12,7 @@ import { PopulationModule } from './modules/population';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
 import { UsersModule } from './modules/users';
 import { VillageProfileModule } from './modules/village-profile';
+import { DataQualityModule } from './modules/data-quality';
 import { VillageApiModule } from './modules/village/village.module';
 import { GovernorateModule } from './modules/governorate/governorate.module';
 
@@ -50,6 +51,7 @@ const entities = [
     PopulationModule,
     HistoryHeritageModule,
     VillageProfileModule,
+    DataQualityModule,
   ],
 })
 export class AppModule {}

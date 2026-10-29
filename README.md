@@ -17,6 +17,7 @@ Advanced Software Project
   - [Sources, verification and permissions](docs/api/sources-provenance.md)
   - [Audit log](docs/api/audit-log.md)
   - [Geo (external map service)](docs/api/geo.md)
+  - [Data quality: conflicts, checks, missing data](docs/api/data-quality.md)
 
 ## Running with Docker
 

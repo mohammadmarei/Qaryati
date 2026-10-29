@@ -120,6 +120,7 @@ flowchart TB
   subgraph quality["Data quality"]
     provenance["sources-provenance<br/>sources · verification ·<br/>conflict rules"]
     audit["audit-log<br/>who changed what, when"]
+    dq["data-quality<br/>conflicts · checks · gaps<br/>(read-only reports)"]
   end
 
   subgraph integration["Integration"]
@@ -137,6 +138,7 @@ flowchart TB
   content --> audit
   village --> audit
   provenance --> audit
+  dq --> geoport
   profile --> village
   profile --> content
 ```
@@ -145,6 +147,9 @@ Arrows mean **"depends on / calls the public service of"**. An arrow that starts
 box applies to every module in that group. For example, every content module depends on `villages`,
 `sources-provenance` and `audit-log`. Every module may also use `core`, `common` and the `auth`
 guards; those edges are left out to keep the picture readable.
+
+`data-quality` is, like `village-profile`, a read side: it reads the content, review and audit tables to
+report on all villages at once, writes nothing, and no module depends on it, so it cannot create a cycle.
 
 `sources-provenance` is depended on but **never calls back** into the content modules. Content modules
 ask it whether a source exists and register their records for verification
@@ -173,6 +178,7 @@ either.
 | `sources-provenance` | Source records, verification status, who may create/edit/verify/remove what, strategy for conflicting or incomplete data | `sources`, `verification` | `feature/sources-provenance` |
 | `audit-log` | Append-only record of important changes: who, what, when, old and new value | `audit_logs` | `feature/audit-log` |
 | `geo-provider` | Interface to the external geo API plus one adapter; resilience and caching | — | `feature/external-api` |
+| `data-quality` | Read-only reports across all villages: conflicting values (with source, review status and who entered them), plausibility checks, missing data | — (reads content, `verification`, `audit_logs`) | `feature/sources-provenance` |
 | `village-profile` | Read-only composition of a full village page from the content modules; main target for caching and query tuning | — (reads) | `feature/villages` + `feature/performance` |
 
 ## 5. Inside a module
@@ -402,12 +408,17 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
 | Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. The team schema and demo data (`qaryati schema.sql`, `qaryati_seed.sql`) load when the MySQL volume is first created; TypeORM migrations (`src/core/database/migrations`) run at startup on top of it |
-| Feature modules, controllers, services | In progress. `src/modules/` holds `sources-provenance`, `audit-log`, `geo-provider`, `auth` and `users`; the other entities still sit in one folder per table under `src/` |
+| Feature modules, controllers, services | Mostly done. `src/modules/` holds `auth`, `users`, `sources-provenance`, `audit-log`, `geo-provider`, `village`, `governorate`, `population`, `history-heritage`, `economy-facilities`, `village-profile` and `data-quality`. Not built yet: `geography` (`village_relations`) and creating or editing villages; their entities still sit in `src/villages`, `src/village-names`, `src/governorates` and `src/village-relations` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
-| Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
 | Auth, users and roles, CORS, rate limiting, first migration | Done (`feature/auth`, [ADR-0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md)) |
-| Audit log (who changed what, when), written in the same transaction; recorded for sources and review decisions | Done (`feature/audit-log`, [ADR-0006](../adr/0006-audit-log-in-the-same-transaction.md)); content modules add their calls as they are built |
-| External geo provider (Open-Meteo) with timeout, retry, circuit breaker and cache; place search and elevation endpoints | Done (`feature/external-api`, [ADR-0007](../adr/0007-external-geo-provider-port-adapter.md)); the `geography` module uses `GeoService` when it is built |
+| Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
+| Audit log (who changed what, when), written in the same transaction | Done (`feature/audit-log`, [ADR-0006](../adr/0006-audit-log-in-the-same-transaction.md)); recorded for sources, review decisions, population, history-heritage and economy-facilities |
+| External geo provider (Open-Meteo) with timeout, retry, circuit breaker and cache | Done (`feature/external-api`, [ADR-0007](../adr/0007-external-geo-provider-port-adapter.md)); `geography` will use `GeoService` |
+| Conflicting and incomplete data | Done ([ADR-0008](../adr/0008-conflicting-and-incomplete-data.md)): conflicts flagged in population and events, `missing` in the village profile, `/data-quality` reports for reviewers and editors |
+| Village list with search, filter, sort, pagination; village details and names | Done (`feature/villages`, FULLTEXT search: [ADR-0011](../adr/0011-performance-search-and-village-profile.md)) |
+| Population, history and heritage, economy and facilities | Done (`feature/population` [ADR-0009](../adr/0009-population-records.md), `feature/history-heritage` [ADR-0010](../adr/0010-history-heritage-events-and-landmarks.md), `feature/economy-facilities`) |
+| Whole village page in one request, cached | Done (`village-profile`, [ADR-0011](../adr/0011-performance-search-and-village-profile.md)) |
+| k6 load tests, before/after measurements | Done ([performance report](../performance/README.md)) |
 
 **Database:** MySQL 8.4 ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). Docker Compose,
 `src/app.module.ts` and the entities all target it.
@@ -421,9 +432,9 @@ The current one-folder-per-table structure maps onto the target modules like thi
 |---|---|
 | `villages`, `village-names`, `governorates` | `villages` |
 | `village-relations` | `geography` |
-| `population-records` | `population` |
-| `historical-events`, `landmarks` | `history-heritage` |
-| `agricultural-products`, `village-agricultural-products`, `economic-activities`, `facilities` | `economy-facilities` |
+| `population-records` | `population` (moved) |
+| `historical-events`, `landmarks` | `history-heritage` (moved) |
+| `agricultural-products`, `village-agricultural-products`, `economic-activities`, `facilities` | `economy-facilities` (moved) |
 | `sources`, `verification` | `sources-provenance` (moved; the old paths re-export the entities until nothing imports them) |
 | `audit-logs` | `audit-log` (moved; the old path re-exports the entity) |
 | `users`, `roles`, `user-roles` | `users` (moved; used by `auth`) |

@@ -62,3 +62,10 @@ describe('geo permissions', () => {
     expect(can([], 'geo', 'read')).toBe(false);
   });
 });
+
+describe('data-quality permissions', () => {
+  it('lets editors, reviewers and admins read the reports', () => {
+    expect(allowedRoles('data-quality', 'read')).toEqual(['editor', 'reviewer', 'admin']);
+    expect(can(['contributor'], 'data-quality', 'read')).toBe(false);
+  });
+});
