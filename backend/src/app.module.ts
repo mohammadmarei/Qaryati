@@ -7,6 +7,7 @@ import { AuditLogModule } from './modules/audit-log';
 import { AuthModule } from './modules/auth';
 import { EconomyFacilitiesModule } from './modules/economy-facilities';
 import { GeoProviderModule } from './modules/geo-provider';
+import { GeographyModule } from './modules/geography';
 import { HistoryHeritageModule } from './modules/history-heritage';
 import { PopulationModule } from './modules/population';
 import { SourcesProvenanceModule } from './modules/sources-provenance';
@@ -50,6 +51,7 @@ const entities = [
     EconomyFacilitiesModule,
     PopulationModule,
     HistoryHeritageModule,
+    GeographyModule,
     VillageProfileModule,
     DataQualityModule,
   ],
