@@ -31,7 +31,12 @@
 - `GET/POST /villages/:villageId/population-records`
 - `GET/PATCH/DELETE /population-records/:id`
 
-**قيد العمل عند باقي الفريق:** auth و users · villages و names و relations و governorates · history و landmarks و heritage · economy و facilities · audit-logs.
+**الجغرافيا (الشخص 2، `feature/geography`)**
+- `GET/POST /villages/:villageId/relations`
+- `GET/PATCH/DELETE /village-relations/:id`
+- `GET/PATCH /villages/:villageId/geography` و`GET /villages/:villageId/geography/suggestions`
+
+**قيد العمل عند باقي الفريق:** auth و users · villages و names و governorates · history و landmarks و heritage · economy و facilities · audit-logs.
 
 مراجعة البيانات تتم عبر `PATCH /verifications/:id` وليس عبر فعل في المسار. السجلات الجديدة أو المعدَّلة تدخل طابور المراجعة تلقائيًا.
 

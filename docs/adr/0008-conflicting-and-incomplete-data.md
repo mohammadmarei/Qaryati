@@ -134,7 +134,7 @@ For missing data:
 | Event date conflicts (decision 2) | `feature/history-heritage` | Done ([ADR-0010](0010-history-heritage-events-and-landmarks.md)) |
 | Completeness list in the village profile (decision 10) | `feature/villages` | Done (`missing` in `GET /villages/{id}/profile`) |
 | Reviewer and editor reports across all villages: conflicts, plausibility checks (decision 4), missing data (decision 10) | `feature/sources-provenance` (`data-quality` module) | Done (see below) |
-| Distance conflicts and checks on new relations; elevation compared with the geo provider (decisions 2, 4) | `feature/geography` | To do when the module is built. The reports already check the relations that exist in the database |
+| Distance conflicts and checks on new relations; elevation compared with the geo provider (decisions 2, 4) | `feature/geography` | Done (see [geography API](../api/geography.md)): links are flagged `conflicting` and `warnings`, a distance needs a source, and `geography/suggestions` compares the elevation with the provider. The reports check the same rules across all villages |
 | Publishing minimum (decision 9) | `feature/villages` | Done (`POST/PATCH/DELETE /villages`, see [villages API](../api/villages.md)) |
 | Public view rules (decision 6) | `feature/villages` | Open: village reads still return drafts |
 
