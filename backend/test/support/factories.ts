@@ -1,4 +1,4 @@
-import type { PopulationRecord } from '../../src/modules/population/entities/population-record.entit';
+import type { PopulationRecord } from '../../src/modules/population/entities/population-record.entity';
 import type { Source } from '../../src/modules/sources-provenance/entities/source.entity';
 import type { Village } from '../../src/modules/village/entities/village.entity';
 
