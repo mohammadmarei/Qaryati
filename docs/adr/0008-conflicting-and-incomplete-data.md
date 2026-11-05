@@ -167,6 +167,6 @@ How it fits the decisions:
   conflicts about 0.2 s, issues about 1.2 s (the population-jump window over every figure), incomplete
   villages about 15 ms, any report for one village under 10 ms. The summary runs every report, so it is
   cached for one minute.
-- **Limit:** records loaded from the seed scripts have no review entry, so a reviewer cannot reject
-  them through the API; they show `verification: null`. Adding `verification` rows to the seed (or
-  queueing the records once) removes this gap.
+- **Seed data:** `qaryati_seed.sql` gives every seeded record a review entry (`pending`), so seeded
+  values can be verified or rejected through the API like any other. Records inserted by hand in SQL
+  without a review entry show `verification: null` and cannot be decided until they are queued.
