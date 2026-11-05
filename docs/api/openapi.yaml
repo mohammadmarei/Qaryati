@@ -1,0 +1,5301 @@
+openapi: 3.0.3
+info:
+  title: Qaryati API
+  version: 1.0.0
+  description: |-
+    REST API for Palestinian villages: names and administrative parent, location, historical population, history and heritage, agriculture and facilities.
+
+    **Conventions** (see `docs/api-conventions.md`): everything is under `/api/v1`; JSON fields are camelCase (exception: villages, see its description); single items come without a wrapper; lists return `{ data, meta }` with `?page&limit&sort`; every error uses the `ErrorResponse` shape; writes need `Authorization: Bearer <accessToken>`; every created/changed record enters the review queue and the audit log.
+
+    Roles: `contributor` creates, `editor` updates, `admin` deletes, `reviewer` verifies. Reading village data is public.
+servers:
+- url: http://localhost:3000/api/v1
+  description: local
+tags:
+- name: Auth
+  description: Register, login, current user (JWT).
+- name: Users
+  description: Account management (admin).
+- name: Villages
+  description: Identity, names, search, full profile.
+- name: Governorates
+  description: Administrative parents of villages.
+- name: Geography
+  description: Coordinates, elevation, area, nearby villages.
+- name: Population
+  description: Historical population figures, always tied to a source.
+- name: History & Heritage
+  description: Historical events and landmarks.
+- name: Economy & Facilities
+  description: Economic activities, facilities, agricultural products.
+- name: Sources
+  description: Where every fact comes from.
+- name: Verifications
+  description: Review queue and decisions.
+- name: Permissions
+  description: Role/permission matrix.
+- name: Audit log
+  description: Who changed what and when (read-only).
+- name: Data quality
+  description: Conflicts, plausibility checks, missing data.
+- name: Geo (external API)
+  description: Wrapper around the external map/elevation service.
+- name: Health
+  description: Liveness and readiness.
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Register (creates a contributor account)
+      operationId: post_auth_register
+      parameters: []
+      description: |-
+        Signs the new account in. Roles cannot be chosen here. Stricter rate limit (default 10/min per IP).
+
+        **Auth:** public (no token needed).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiIs…
+                tokenType: Bearer
+                expiresIn: 3600
+                user:
+                  id: 2
+                  email: layla@example.com
+                  fullName: Layla Haddad
+                  enabled: true
+                  roles:
+                  - contributor
+                  createdAt: '2026-10-20T17:23:42.000Z'
+        '400':
+          $ref: '#/components/responses/E400'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Log in
+      operationId: post_auth_login
+      parameters: []
+      description: |-
+        Returns a JWT. Send it as `Authorization: Bearer <accessToken>`. Stricter rate limit.
+
+        **Auth:** public (no token needed).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiIs…
+                tokenType: Bearer
+                expiresIn: 3600
+                user:
+                  id: 2
+                  email: layla@example.com
+                  fullName: Layla Haddad
+                  enabled: true
+                  roles:
+                  - contributor
+                  createdAt: '2026-10-20T17:23:42.000Z'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '429':
+          $ref: '#/components/responses/E429'
+  /auth/me:
+    get:
+      tags:
+      - Auth
+      summary: Current user
+      operationId: get_auth_me
+      parameters: []
+      description: |-
+        Roles and `enabled` are always current.
+
+        **Auth:** any
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 2
+                email: layla@example.com
+                fullName: Layla Haddad
+                enabled: true
+                roles:
+                - contributor
+                createdAt: '2026-10-20T17:23:42.000Z'
+        '401':
+          $ref: '#/components/responses/E401'
+  /users:
+    get:
+      tags:
+      - Users
+      summary: List users
+      operationId: get_users
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `email`, `fullName`, `createdAt`. Default:
+          `-createdAt`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: Search email and full name (2–100 chars)
+      - name: role
+        in: query
+        schema:
+          type: string
+          enum:
+          - admin
+          - editor
+          - reviewer
+          - contributor
+        description: ''
+      - name: enabled
+        in: query
+        schema:
+          type: boolean
+        description: ''
+      description: '**Auth:** signed-in user with role **admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+    post:
+      tags:
+      - Users
+      summary: Create a user with explicit roles
+      operationId: post_users
+      parameters: []
+      description: '**Auth:** signed-in user with role **admin**.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 2
+                email: layla@example.com
+                fullName: Layla Haddad
+                enabled: true
+                roles:
+                - contributor
+                createdAt: '2026-10-20T17:23:42.000Z'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+  /users/{id}:
+    get:
+      tags:
+      - Users
+      summary: Get a user
+      operationId: get_users_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 2
+                email: layla@example.com
+                fullName: Layla Haddad
+                enabled: true
+                roles:
+                - contributor
+                createdAt: '2026-10-20T17:23:42.000Z'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /users/{id}/roles:
+    patch:
+      tags:
+      - Users
+      summary: Replace a user's roles
+      operationId: patch_users_id_roles
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        `LAST_ADMIN` (422) if the change would leave no enabled admin.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRolesRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+  /users/{id}/status:
+    patch:
+      tags:
+      - Users
+      summary: Enable or disable an account
+      operationId: patch_users_id_status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        A disabled user cannot sign in and existing tokens stop working.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+  /villages:
+    get:
+      tags:
+      - Villages
+      summary: List and search villages
+      operationId: get_villages
+      parameters:
+      - name: search
+        in: query
+        schema:
+          type: string
+          maxLength: 255
+        description: Arabic or English name; at least one word of 2+ letters
+      - name: governorateId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      - name: administrativeArea
+        in: query
+        schema:
+          type: string
+        description: ''
+      - name: sortBy
+        in: query
+        schema:
+          type: string
+          enum:
+          - id
+          - current_name
+          - english_name
+          - administrative_area
+          - created_at
+        description: ''
+      - name: order
+        in: query
+        schema:
+          type: string
+          enum:
+          - ASC
+          - DESC
+          default: ASC
+        description: ''
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+        description: ''
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+        description: ''
+      description: |-
+        Search covers current name, English name and alternative names (FULLTEXT ngram; diacritics and alef forms ignored; every word must match). **Note:** this endpoint predates the shared conventions: it returns `pagination` (with `total`) instead of `meta` and uses snake_case village fields, `sortBy` and `order`.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageListResponse'
+              example:
+                data:
+                - id: 3
+                  current_name: بتير
+                  english_name: Battir
+                  latitude: '31.724800'
+                  longitude: '35.133900'
+                  governorate_id: 1
+                  administrative_area: Bethlehem
+                  elevation_meters: '760.00'
+                  land_area_dunums: '7000.000'
+                  record_status: published
+                pagination:
+                  page: 1
+                  limit: 10
+                  total: 1
+                  totalPages: 1
+        '400':
+          $ref: '#/components/responses/E400'
+    post:
+      tags:
+      - Villages
+      summary: Create a village
+      operationId: post_villages
+      parameters: []
+      description: |-
+        Always created as `draft`. Only `currentName` is required. Duplicate name in the same governorate → `409 VILLAGE_DUPLICATE`. The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVillageRequest'
+            example:
+              currentName: بتير
+              englishName: Battir
+              governorateId: 1
+              latitude: 31.7248
+              longitude: 35.1339
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Village'
+              example:
+                id: 3
+                current_name: بتير
+                english_name: Battir
+                latitude: '31.724800'
+                longitude: '35.133900'
+                governorate_id: 1
+                administrative_area: Bethlehem
+                elevation_meters: '760.00'
+                land_area_dunums: '7000.000'
+                record_status: published
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+  /villages/{id}:
+    get:
+      tags:
+      - Villages
+      summary: Get a village (with governorate and names)
+      operationId: get_villages_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageDetails'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Villages
+      summary: Update a village
+      operationId: patch_villages_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        `recordStatus: published` needs name, governorate and coordinates (else `422 VILLAGE_INCOMPLETE`). Latitude and longitude are set or cleared together.
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVillageRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Village'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - Villages
+      summary: Delete a village
+      operationId: delete_villages_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        `409 VILLAGE_HAS_CONTENT` while population, events, landmarks, facilities, activities, crops or relations exist.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /villages/{id}/names:
+    get:
+      tags:
+      - Villages
+      summary: Alternative names of a village
+      operationId: get_villages_id_names
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VillageName'
+        '404':
+          $ref: '#/components/responses/E404'
+  /villages/{id}/profile:
+    get:
+      tags:
+      - Villages
+      summary: Whole village page in one response
+      operationId: get_villages_id_profile
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Each section has the same items as its own endpoint (up to 100 items; `meta.totalItems` says if there are more). `missing` lists undocumented parts (`coordinates`, `governorate`, `elevation`, `landArea`, `population`, `history`). Cached 30 s: headers `Cache-Control: public, max-age=30`, `X-Cache: HIT|MISS` (ADR-0011).
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageProfile'
+        '404':
+          $ref: '#/components/responses/E404'
+  /governorates:
+    get:
+      tags:
+      - Governorates
+      summary: List governorates
+      operationId: get_governorates
+      parameters: []
+      description: |-
+        Ordered by name. Not paginated.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Governorate'
+  /villages/{villageId}/population-records:
+    get:
+      tags:
+      - Population
+      summary: List population records of a village
+      operationId: get_villages_villageId_population_records
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `referenceYear`, `population`, `createdAt`.
+          Default: `-referenceYear`.'
+      - name: yearFrom
+        in: query
+        schema:
+          type: integer
+        description: Earliest reference year
+      - name: yearTo
+        in: query
+        schema:
+          type: integer
+        description: Latest reference year
+      - name: sourceId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      - name: typeOfFigure
+        in: query
+        schema:
+          type: string
+        description: ''
+      description: |-
+        `conflicting: true` means another record for the same village, year and figure type has a different value. Both are kept; nothing is hidden silently. Duplicate → `409 POPULATION_DUPLICATE`. A source is required; the year cannot be in the future.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationRecordPage'
+              example:
+                data:
+                - id: 7
+                  villageId: 3
+                  referenceYear: 1945
+                  population: 640
+                  typeOfFigure: census
+                  sourceId: 3
+                  notes: null
+                  conflicting: false
+                  createdAt: '2026-10-17T16:26:00.000Z'
+                  updatedAt: '2026-10-17T16:26:00.000Z'
+                  verification:
+                    status: pending
+                    verifiedAt: null
+                meta:
+                  page: 1
+                  limit: 20
+                  totalItems: 1
+                  totalPages: 1
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - Population
+      summary: Create a population record
+      operationId: post_villages_villageId_population_records
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Create a record for the village. An identical record → `409 DUPLICATE` (`POPULATION_RECORD_DUPLICATE`). The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePopulationRecordRequest'
+            example:
+              referenceYear: 1945
+              population: 640
+              sourceId: 3
+              typeOfFigure: census
+              notes: Village statistics 1945
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationRecord'
+              example:
+                id: 7
+                villageId: 3
+                referenceYear: 1945
+                population: 640
+                typeOfFigure: census
+                sourceId: 3
+                notes: null
+                conflicting: false
+                createdAt: '2026-10-17T16:26:00.000Z'
+                updatedAt: '2026-10-17T16:26:00.000Z'
+                verification:
+                  status: pending
+                  verifiedAt: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+  /population-records/{id}:
+    get:
+      tags:
+      - Population
+      summary: Get a population record
+      operationId: get_population_records_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationRecord'
+              example:
+                id: 7
+                villageId: 3
+                referenceYear: 1945
+                population: 640
+                typeOfFigure: census
+                sourceId: 3
+                notes: null
+                conflicting: false
+                createdAt: '2026-10-17T16:26:00.000Z'
+                updatedAt: '2026-10-17T16:26:00.000Z'
+                verification:
+                  status: pending
+                  verifiedAt: null
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Population
+      summary: Update a population record
+      operationId: patch_population_records_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Send only the fields that change; `null` clears an optional field. The record goes back to `pending`.
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePopulationRecordRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationRecord'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - Population
+      summary: Delete a population record
+      operationId: delete_population_records_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Hard delete; the old value is kept in the audit log.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /villages/{villageId}/historical-events:
+    get:
+      tags:
+      - History & Heritage
+      summary: List historical events of a village
+      operationId: get_villages_villageId_historical_events
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `eventDate`, `titleAr`, `createdAt`. Default:
+          `eventDate (oldest first, undated last)`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+        description: Search Arabic and English titles
+      - name: fromYear
+        in: query
+        schema:
+          type: integer
+          minimum: 1000
+          maximum: 9999
+        description: ''
+      - name: toYear
+        in: query
+        schema:
+          type: integer
+          minimum: 1000
+          maximum: 9999
+        description: ''
+      - name: sourceId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      description: |-
+        The village timeline. `conflicting: true` means another event of the same village has the same title but a different date.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoricalEventPage'
+              example:
+                data:
+                - id: 1
+                  villageId: 3
+                  titleAr: إدراج بتير في قائمة التراث العالمي
+                  titleEng: Battir inscribed on the World Heritage List
+                  descriptionAr: سُجلت بتير ضمن موقع أرض الزيتون والكروم.
+                  descriptionEng: Battir was inscribed as part of the Land of Olives and Vines site.
+                  eventDate: '2014-06-20'
+                  sourceId: 2
+                  conflicting: false
+                  createdAt: '2026-10-20T20:16:21.000Z'
+                  updatedAt: '2026-10-20T20:16:21.000Z'
+                  verification: null
+                meta:
+                  page: 1
+                  limit: 20
+                  totalItems: 1
+                  totalPages: 1
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - History & Heritage
+      summary: Create a historical event
+      operationId: post_villages_villageId_historical_events
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Create a record for the village. An identical record → `409 DUPLICATE` (`HISTORICAL_EVENT_DUPLICATE`). The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHistoricalEventRequest'
+            example:
+              titleAr: بناء محطة القطار
+              titleEng: Railway station built
+              eventDate: '1890-01-01'
+              sourceId: 2
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoricalEvent'
+              example:
+                id: 1
+                villageId: 3
+                titleAr: إدراج بتير في قائمة التراث العالمي
+                titleEng: Battir inscribed on the World Heritage List
+                descriptionAr: سُجلت بتير ضمن موقع أرض الزيتون والكروم.
+                descriptionEng: Battir was inscribed as part of the Land of Olives and Vines site.
+                eventDate: '2014-06-20'
+                sourceId: 2
+                conflicting: false
+                createdAt: '2026-10-20T20:16:21.000Z'
+                updatedAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+  /historical-events/{id}:
+    get:
+      tags:
+      - History & Heritage
+      summary: Get a historical event
+      operationId: get_historical_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoricalEvent'
+              example:
+                id: 1
+                villageId: 3
+                titleAr: إدراج بتير في قائمة التراث العالمي
+                titleEng: Battir inscribed on the World Heritage List
+                descriptionAr: سُجلت بتير ضمن موقع أرض الزيتون والكروم.
+                descriptionEng: Battir was inscribed as part of the Land of Olives and Vines site.
+                eventDate: '2014-06-20'
+                sourceId: 2
+                conflicting: false
+                createdAt: '2026-10-20T20:16:21.000Z'
+                updatedAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - History & Heritage
+      summary: Update a historical event
+      operationId: patch_historical_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Send only the fields that change; `null` clears an optional field. The record goes back to `pending`.
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateHistoricalEventRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoricalEvent'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - History & Heritage
+      summary: Delete a historical event
+      operationId: delete_historical_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Hard delete; the old value is kept in the audit log.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /villages/{villageId}/landmarks:
+    get:
+      tags:
+      - History & Heritage
+      summary: List landmarks of a village
+      operationId: get_villages_villageId_landmarks
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `nameAr`, `type`, `createdAt`. Default: `type,
+          then nameAr`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+        description: Search Arabic and English names
+      - name: type
+        in: query
+        schema:
+          type: string
+        description: e.g. `religious_site` (case-insensitive)
+      - name: sourceId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LandmarkPage'
+              example:
+                data:
+                - id: 4
+                  villageId: 4
+                  nameAr: برك سليمان
+                  nameEng: Solomon's Pools
+                  type: archaeological_site
+                  descriptionAr: ثلاث برك مائية قديمة قرب القرية.
+                  descriptionEng: Three ancient reservoirs near the village.
+                  imageUrl: /uploads/landmarks/solomons-pools.jpg
+                  sourceId: 8
+                  createdAt: '2026-10-20T20:16:21.000Z'
+                  updatedAt: '2026-10-20T20:16:21.000Z'
+                  verification: null
+                meta:
+                  page: 1
+                  limit: 20
+                  totalItems: 1
+                  totalPages: 1
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - History & Heritage
+      summary: Create a landmark
+      operationId: post_villages_villageId_landmarks
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Create a record for the village. An identical record → `409 DUPLICATE` (`LANDMARK_DUPLICATE`). The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLandmarkRequest'
+            example:
+              nameAr: برك سليمان
+              nameEng: Solomon's Pools
+              type: archaeological_site
+              sourceId: 8
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Landmark'
+              example:
+                id: 4
+                villageId: 4
+                nameAr: برك سليمان
+                nameEng: Solomon's Pools
+                type: archaeological_site
+                descriptionAr: ثلاث برك مائية قديمة قرب القرية.
+                descriptionEng: Three ancient reservoirs near the village.
+                imageUrl: /uploads/landmarks/solomons-pools.jpg
+                sourceId: 8
+                createdAt: '2026-10-20T20:16:21.000Z'
+                updatedAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+  /landmarks/{id}:
+    get:
+      tags:
+      - History & Heritage
+      summary: Get a landmark
+      operationId: get_landmarks_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Landmark'
+              example:
+                id: 4
+                villageId: 4
+                nameAr: برك سليمان
+                nameEng: Solomon's Pools
+                type: archaeological_site
+                descriptionAr: ثلاث برك مائية قديمة قرب القرية.
+                descriptionEng: Three ancient reservoirs near the village.
+                imageUrl: /uploads/landmarks/solomons-pools.jpg
+                sourceId: 8
+                createdAt: '2026-10-20T20:16:21.000Z'
+                updatedAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - History & Heritage
+      summary: Update a landmark
+      operationId: patch_landmarks_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Send only the fields that change; `null` clears an optional field. The record goes back to `pending`.
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLandmarkRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Landmark'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - History & Heritage
+      summary: Delete a landmark
+      operationId: delete_landmarks_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Hard delete; the old value is kept in the audit log.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /villages/{villageId}/economic-activities:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: List economic activities of a village
+      operationId: get_villages_villageId_economic_activities
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `nameAr`, `createdAt`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+        description: Search names
+      - name: sourceId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EconomicActivityPage'
+              example:
+                data:
+                - id: 2
+                  villageId: 3
+                  nameAr: الزراعة المدرّجة
+                  nameEng: Terraced farming
+                  sourceId: 5
+                  createdAt: '2026-10-20T20:16:21.000Z'
+                  verification: null
+                meta:
+                  page: 1
+                  limit: 20
+                  totalItems: 1
+                  totalPages: 1
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - Economy & Facilities
+      summary: Create an economic activity
+      operationId: post_villages_villageId_economic_activities
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Create a record for the village. An identical record → `409 DUPLICATE` (`ECONOMIC_ACTIVITY_DUPLICATE`). The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEconomicActivityRequest'
+            example:
+              nameAr: الزراعة المدرّجة
+              nameEng: Terraced farming
+              sourceId: 5
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EconomicActivity'
+              example:
+                id: 2
+                villageId: 3
+                nameAr: الزراعة المدرّجة
+                nameEng: Terraced farming
+                sourceId: 5
+                createdAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+  /economic-activities/{id}:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: Get an economic activity
+      operationId: get_economic_activities_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EconomicActivity'
+              example:
+                id: 2
+                villageId: 3
+                nameAr: الزراعة المدرّجة
+                nameEng: Terraced farming
+                sourceId: 5
+                createdAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Economy & Facilities
+      summary: Update an economic activity
+      operationId: patch_economic_activities_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Send only the fields that change; `null` clears an optional field. The record goes back to `pending`.
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEconomicActivityRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EconomicActivity'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - Economy & Facilities
+      summary: Delete an economic activity
+      operationId: delete_economic_activities_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Hard delete; the old value is kept in the audit log.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /villages/{villageId}/facilities:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: List facilities of a village
+      operationId: get_villages_villageId_facilities
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `nameAr`, `type`, `createdAt`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+        description: Search names
+      - name: type
+        in: query
+        schema:
+          type: string
+        description: ''
+      - name: sourceId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      description: |-
+        `conflicting: true` means another facility of the same village and type reports a different count.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacilityPage'
+              example:
+                data:
+                - id: 9
+                  villageId: 3
+                  nameAr: مدرسة بتير الأساسية
+                  nameEng: Battir Elementary School
+                  type: school
+                  count: 1
+                  sourceId: 5
+                  conflicting: false
+                  createdAt: '2026-10-20T20:16:21.000Z'
+                  updatedAt: '2026-10-20T20:16:21.000Z'
+                  verification: null
+                meta:
+                  page: 1
+                  limit: 20
+                  totalItems: 1
+                  totalPages: 1
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - Economy & Facilities
+      summary: Create a facility
+      operationId: post_villages_villageId_facilities
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Create a record for the village. An identical record → `409 DUPLICATE` (`FACILITY_DUPLICATE`). The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFacilityRequest'
+            example:
+              nameAr: مدرسة بتير الأساسية
+              nameEng: Battir Elementary School
+              type: school
+              count: 1
+              sourceId: 5
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Facility'
+              example:
+                id: 9
+                villageId: 3
+                nameAr: مدرسة بتير الأساسية
+                nameEng: Battir Elementary School
+                type: school
+                count: 1
+                sourceId: 5
+                conflicting: false
+                createdAt: '2026-10-20T20:16:21.000Z'
+                updatedAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+  /facilities/{id}:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: Get a facility
+      operationId: get_facilities_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Facility'
+              example:
+                id: 9
+                villageId: 3
+                nameAr: مدرسة بتير الأساسية
+                nameEng: Battir Elementary School
+                type: school
+                count: 1
+                sourceId: 5
+                conflicting: false
+                createdAt: '2026-10-20T20:16:21.000Z'
+                updatedAt: '2026-10-20T20:16:21.000Z'
+                verification: null
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Economy & Facilities
+      summary: Update a facility
+      operationId: patch_facilities_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Send only the fields that change; `null` clears an optional field. The record goes back to `pending`.
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFacilityRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Facility'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - Economy & Facilities
+      summary: Delete a facility
+      operationId: delete_facilities_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        Hard delete; the old value is kept in the audit log.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /agricultural-products:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: List the agricultural products catalogue
+      operationId: get_agricultural_products
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `nameAr`, `nameEng`, `id`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+        description: ''
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgriculturalProductPage'
+        '400':
+          $ref: '#/components/responses/E400'
+    post:
+      tags:
+      - Economy & Facilities
+      summary: Add a product to the catalogue
+      operationId: post_agricultural_products
+      parameters: []
+      description: |-
+        A product is shared by many villages. Same name → `409 AGRICULTURAL_PRODUCT_DUPLICATE`. The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgriculturalProductRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgriculturalProduct'
+              example:
+                id: 1
+                nameAr: الزيتون
+                nameEng: Olives
+                descriptionAr: null
+                descriptionEng: null
+                verification: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+  /agricultural-products/{id}:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: Get a catalogue product
+      operationId: get_agricultural_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgriculturalProduct'
+              example:
+                id: 1
+                nameAr: الزيتون
+                nameEng: Olives
+                descriptionAr: null
+                descriptionEng: null
+                verification: null
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Economy & Facilities
+      summary: Update a catalogue product
+      operationId: patch_agricultural_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **editor or admin**.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAgriculturalProductRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgriculturalProduct'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+    delete:
+      tags:
+      - Economy & Facilities
+      summary: Delete a catalogue product
+      operationId: delete_agricultural_products_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        `409 AGRICULTURAL_PRODUCT_IN_USE` while villages still use it.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /villages/{villageId}/agricultural-products:
+    get:
+      tags:
+      - Economy & Facilities
+      summary: List the products of a village
+      operationId: get_villages_villageId_agricultural_products
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `nameAr`, `nameEng`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: ''
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageProductPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - Economy & Facilities
+      summary: Link a catalogue product to a village
+      operationId: post_villages_villageId_agricultural_products
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Already linked → `409 VILLAGE_PRODUCT_DUPLICATE` (update the link instead).
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkVillageProductRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageProduct'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /villages/{villageId}/agricultural-products/{productId}:
+    patch:
+      tags:
+      - Economy & Facilities
+      summary: Change the source of a village-product link
+      operationId: patch_villages_villageId_agricultural_products_productId
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Agricultural product id
+      description: '**Auth:** signed-in user with role **editor or admin**.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVillageProductRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageProduct'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+    delete:
+      tags:
+      - Economy & Facilities
+      summary: Unlink a product from a village
+      operationId: delete_villages_villageId_agricultural_products_productId
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - name: productId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Agricultural product id
+      description: '**Auth:** signed-in user with role **admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /villages/{villageId}/geography:
+    get:
+      tags:
+      - Geography
+      summary: Village location data
+      operationId: get_villages_villageId_geography
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Coordinates, elevation, area, what is `missing` and plausibility `warnings`.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geography'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Geography
+      summary: Update coordinates, elevation or area
+      operationId: patch_villages_villageId_geography
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Coordinates come together (both set or both cleared).
+
+        **Auth:** signed-in user with role **editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGeographyRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Geography'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+  /villages/{villageId}/geography/suggestions:
+    get:
+      tags:
+      - Geography
+      summary: Elevation suggestion from the external map service
+      operationId: get_villages_villageId_geography_suggestions
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        Uses the geo provider (timeout, retry, circuit breaker, cache — ADR-0007). `503` when the provider is down.
+
+        **Auth:** signed-in user with role **contributor, editor, reviewer or admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeographySuggestions'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '503':
+          $ref: '#/components/responses/E503'
+  /villages/{villageId}/relations:
+    get:
+      tags:
+      - Geography
+      summary: Nearby villages
+      operationId: get_villages_villageId_relations
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `distanceKm`, `id`. Default: `id`.'
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageRelationPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - Geography
+      summary: Add a nearby village
+      operationId: post_villages_villageId_relations
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        A village cannot relate to itself (`422`). Same pair, distance and source → `409 RELATION_DUPLICATE`.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVillageRelationRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageRelation'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+  /village-relations/{id}:
+    get:
+      tags:
+      - Geography
+      summary: Get a relation
+      operationId: get_village_relations_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageRelation'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Geography
+      summary: Update a relation
+      operationId: patch_village_relations_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **editor or admin**.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVillageRelationRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageRelation'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+    delete:
+      tags:
+      - Geography
+      summary: Delete a relation
+      operationId: delete_village_relations_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /sources:
+    get:
+      tags:
+      - Sources
+      summary: List sources
+      operationId: get_sources
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `title`, `publicationDate`, `createdAt`.'
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: ''
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - book
+          - article
+          - archive
+          - census
+          - website
+          - oral-history
+          - map
+        description: ''
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourcePage'
+        '400':
+          $ref: '#/components/responses/E400'
+    post:
+      tags:
+      - Sources
+      summary: Create a source
+      operationId: post_sources
+      parameters: []
+      description: |-
+        Duplicate → `409 SOURCE_DUPLICATE`. The record enters the review queue (`verification.status = pending`) and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSourceRequest'
+            example:
+              title: Village Statistics 1945
+              type: census
+              organization: Government of Palestine
+              publicationDate: '1945-01-01'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+              example:
+                id: 3
+                title: Village Statistics 1945
+                type: census
+                author: null
+                organization: Government of Palestine
+                url: null
+                reference: p. 22
+                publicationDate: '1945-01-01'
+                accessedAt: null
+                notes:
+                  ar: null
+                  en: null
+                createdAt: '2026-10-17T16:26:00.000Z'
+                verification:
+                  status: verified
+                  verifiedAt: '2026-10-18T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+  /sources/{id}:
+    get:
+      tags:
+      - Sources
+      summary: Get a source
+      operationId: get_sources_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+              example:
+                id: 3
+                title: Village Statistics 1945
+                type: census
+                author: null
+                organization: Government of Palestine
+                url: null
+                reference: p. 22
+                publicationDate: '1945-01-01'
+                accessedAt: null
+                notes:
+                  ar: null
+                  en: null
+                createdAt: '2026-10-17T16:26:00.000Z'
+                verification:
+                  status: verified
+                  verifiedAt: '2026-10-18T09:00:00.000Z'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Sources
+      summary: Update a source
+      operationId: patch_sources_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **editor or admin**.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSourceRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+    delete:
+      tags:
+      - Sources
+      summary: Delete a source
+      operationId: delete_sources_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        `409 SOURCE_IN_USE` while records cite it.
+
+        **Auth:** signed-in user with role **admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted. No body.
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /sources/{id}/usage:
+    get:
+      tags:
+      - Sources
+      summary: Which records cite this source
+      operationId: get_sources_id_usage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceUsage'
+              example:
+                sourceId: 3
+                total: 12
+                usedBy:
+                  population-record: 10
+                  landmark: 2
+        '404':
+          $ref: '#/components/responses/E404'
+  /verifications:
+    get:
+      tags:
+      - Verifications
+      summary: Review queue
+      operationId: get_verifications
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `id`, `verifiedAt`.'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - pending
+          - verified
+          - rejected
+        description: ''
+      - name: entityType
+        in: query
+        schema:
+          type: string
+          enum:
+          - village
+          - village-name
+          - village-relation
+          - population-record
+          - historical-event
+          - landmark
+          - agricultural-product
+          - economic-activity
+          - facility
+          - source
+        description: ''
+      - name: entityId
+        in: query
+        schema:
+          type: integer
+        description: ''
+      description: '**Auth:** signed-in user with role **contributor, editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /verifications/{id}:
+    get:
+      tags:
+      - Verifications
+      summary: Get a verification
+      operationId: get_verifications_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **contributor, editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Verifications
+      summary: Verify or reject a record
+      operationId: patch_verifications_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: |-
+        `422 VERIFICATION_NOT_PENDING` if it was already decided.
+
+        **Auth:** signed-in user with role **reviewer or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideVerificationRequest'
+            example:
+              status: verified
+              notes: Checked against the 1945 census
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+  /permissions:
+    get:
+      tags:
+      - Permissions
+      summary: Permission matrix
+      operationId: get_permissions
+      parameters: []
+      description: |-
+        Shows which roles can do which action on which resource (read from `permission-policy.ts`).
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /audit-logs:
+    get:
+      tags:
+      - Audit log
+      summary: List audit entries
+      operationId: get_audit_logs
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated fields, `-` prefix = descending. Allowed: `createdAt`, `id`. Default: `-createdAt`.'
+      - name: entityType
+        in: query
+        schema:
+          type: string
+        description: ''
+      - name: entityId
+        in: query
+        schema:
+          type: integer
+        description: ''
+      - name: userId
+        in: query
+        schema:
+          type: integer
+        description: ''
+      - name: action
+        in: query
+        schema:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - verify
+          - reject
+        description: ''
+      - name: from
+        in: query
+        schema:
+          type: string
+        description: ISO date-time
+      - name: to
+        in: query
+        schema:
+          type: string
+        description: ISO date-time
+      description: '**Auth:** signed-in user with role **reviewer or admin**. Read-only: entries are written automatically
+        in the same transaction as the change.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /audit-logs/{id}:
+    get:
+      tags:
+      - Audit log
+      summary: Get an audit entry
+      operationId: get_audit_logs_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** signed-in user with role **reviewer or admin**. Read-only: entries are written automatically
+        in the same transaction as the change.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+              example:
+                id: 31
+                entityType: population-record
+                entityId: 7
+                action: update
+                userId: 2
+                changedFields:
+                - population
+                oldValue:
+                  population: 640
+                newValue:
+                  population: 655
+                createdAt: '2026-10-20T20:16:21.000Z'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+  /data-quality/summary:
+    get:
+      tags:
+      - Data quality
+      summary: Counts of conflicts, issues and missing data
+      operationId: get_data_quality_summary
+      parameters: []
+      description: '**Auth:** signed-in user with role **editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataQualitySummary'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /data-quality/conflicts:
+    get:
+      tags:
+      - Data quality
+      summary: Conflicting records
+      operationId: get_data_quality_conflicts
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: villageId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      - name: type
+        in: query
+        schema:
+          type: string
+          enum:
+          - population-record
+          - historical-event
+          - village-relation
+        description: ''
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - all
+        description: ''
+      description: |-
+        Conflicts are shown side by side; the API never picks a winner (ADR-0008).
+
+        **Auth:** signed-in user with role **editor, reviewer or admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConflictPage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /data-quality/issues:
+    get:
+      tags:
+      - Data quality
+      summary: Plausibility issues
+      operationId: get_data_quality_issues
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: villageId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      - name: check
+        in: query
+        schema:
+          type: string
+          enum:
+          - coordinates-outside-region
+          - population-jump
+          - distance-shorter-than-straight-line
+          - distance-too-long
+          - self-relation
+        description: ''
+      description: '**Auth:** signed-in user with role **editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuePage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /data-quality/incomplete:
+    get:
+      tags:
+      - Data quality
+      summary: Villages with missing data
+      operationId: get_data_quality_incomplete
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: missing
+        in: query
+        schema:
+          type: string
+        description: 'Comma-separated: coordinates, governorate, elevation, landArea, population, history'
+      - name: governorateId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+        description: ''
+      description: '**Auth:** signed-in user with role **editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncompletePage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /geo/places:
+    get:
+      tags:
+      - Geo (external API)
+      summary: Search places (Open-Meteo)
+      operationId: get_geo_places
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description: 2–100 chars
+        required: true
+      - name: lang
+        in: query
+        schema:
+          type: string
+          enum:
+          - ar
+          - en
+        description: ''
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+        description: ''
+      - name: country
+        in: query
+        schema:
+          type: string
+        description: Two-letter code, e.g. PS
+      - name: withinPalestine
+        in: query
+        schema:
+          type: boolean
+        description: ''
+      description: |-
+        Timeout, retry, circuit breaker and cache (ADR-0007). `503` when the provider is unavailable.
+
+        **Auth:** signed-in user with role **contributor, editor, reviewer or admin**.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceSearchResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '503':
+          $ref: '#/components/responses/E503'
+  /geo/elevation:
+    get:
+      tags:
+      - Geo (external API)
+      summary: Elevation of a point
+      operationId: get_geo_elevation
+      parameters:
+      - name: lat
+        in: query
+        schema:
+          type: number
+          minimum: -90
+          maximum: 90
+        description: ''
+        required: true
+      - name: lng
+        in: query
+        schema:
+          type: number
+          minimum: -180
+          maximum: 180
+        description: ''
+        required: true
+      description: '**Auth:** signed-in user with role **contributor, editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ElevationResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '503':
+          $ref: '#/components/responses/E503'
+  /geo/status:
+    get:
+      tags:
+      - Geo (external API)
+      summary: Provider and circuit-breaker state
+      operationId: get_geo_status
+      parameters: []
+      description: '**Auth:** signed-in user with role **contributor, editor, reviewer or admin**.'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeoStatus'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+  /health:
+    get:
+      tags:
+      - Health
+      summary: Process is up
+      operationId: get_health
+      parameters: []
+      description: |-
+        Outside `/api/v1`.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      servers:
+      - url: http://localhost:3000
+  /health/ready:
+    get:
+      tags:
+      - Health
+      summary: Database is reachable
+      operationId: get_health_ready
+      parameters: []
+      description: |-
+        Outside `/api/v1`.
+
+        **Auth:** public (no token needed).
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          $ref: '#/components/responses/E503'
+      servers:
+      - url: http://localhost:3000
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: Page number, starts at 1.
+    limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Items per page (max 100).
+  responses:
+    E400:
+      description: Validation failed or malformed request (`VALIDATION_FAILED`, `BAD_REQUEST`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 400
+            error: VALIDATION_FAILED
+            message: Request validation failed
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E401:
+      description: No or invalid token (`UNAUTHORIZED`, `INVALID_TOKEN`, `TOKEN_EXPIRED`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 401
+            error: UNAUTHORIZED
+            message: Authentication required
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E403:
+      description: Role does not allow the action (`FORBIDDEN`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 403
+            error: FORBIDDEN
+            message: You do not have permission to perform this action
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E404:
+      description: Resource in the path does not exist (`NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 404
+            error: NOT_FOUND
+            message: Resource not found
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E409:
+      description: Duplicate or conflict with existing data (`CONFLICT` or a specific code)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 409
+            error: CONFLICT
+            message: Resource already exists
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E422:
+      description: Valid shape but breaks a business rule (`BUSINESS_RULE_VIOLATION`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 422
+            error: BUSINESS_RULE_VIOLATION
+            message: Business rule violated
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E429:
+      description: Rate limit reached (`TOO_MANY_REQUESTS`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 429
+            error: TOO_MANY_REQUESTS
+            message: Too many requests
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+    E503:
+      description: External provider or database unavailable (`SERVICE_UNAVAILABLE`)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            statusCode: 503
+            error: SERVICE_UNAVAILABLE
+            message: Service unavailable
+            requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+            timestamp: '2026-10-17T16:26:00.000Z'
+            path: /api/v1/...
+  schemas:
+    PageMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+      - page
+      - limit
+      - totalItems
+      - totalPages
+      example:
+        page: 1
+        limit: 20
+        totalItems: 134
+        totalPages: 7
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        messages:
+          type: array
+          items:
+            type: string
+      required:
+      - field
+      - messages
+    ErrorResponse:
+      type: object
+      properties:
+        statusCode:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+        requestId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        path:
+          type: string
+      required:
+      - statusCode
+      - error
+      - message
+      - requestId
+      - timestamp
+      - path
+      example:
+        statusCode: 400
+        error: VALIDATION_FAILED
+        message: Request validation failed
+        details:
+        - field: referenceYear
+          messages:
+          - referenceYear must not be greater than 2026
+        requestId: 4b1f0c52-7d1e-4c55-9a39-0e5d2d4e7a11
+        timestamp: '2026-10-17T16:26:00.000Z'
+        path: /api/v1/villages/12/population-records
+    VerificationSummary:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - pending
+          - verified
+          - rejected
+        verifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - status
+      example:
+        status: pending
+        verifiedAt: null
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        fullName:
+          type: string
+        enabled:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        id: 2
+        email: layla@example.com
+        fullName: Layla Haddad
+        enabled: true
+        roles:
+        - contributor
+        createdAt: '2026-10-20T17:23:42.000Z'
+    UserPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+        expiresIn:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
+      example:
+        accessToken: eyJhbGciOiJIUzI1NiIs…
+        tokenType: Bearer
+        expiresIn: 3600
+        user:
+          id: 2
+          email: layla@example.com
+          fullName: Layla Haddad
+          enabled: true
+          roles:
+          - contributor
+          createdAt: '2026-10-20T17:23:42.000Z'
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        fullName:
+          type: string
+        password:
+          type: string
+      required:
+      - email
+      - fullName
+      - password
+      example:
+        email: layla@example.com
+        fullName: Layla Haddad
+        password: olive-tree-1948
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+      - email
+      - password
+      example:
+        email: layla@example.com
+        password: olive-tree-1948
+    CreateUserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        fullName:
+          type: string
+        password:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+            - admin
+            - editor
+            - reviewer
+            - contributor
+          minItems: 1
+      required:
+      - email
+      - fullName
+      - password
+      - roles
+      example:
+        email: rami@example.com
+        fullName: Rami Khalil
+        password: reviewer-pass-1
+        roles:
+        - reviewer
+    UpdateUserRolesRequest:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+            enum:
+            - admin
+            - editor
+            - reviewer
+            - contributor
+          minItems: 1
+          uniqueItems: true
+      required:
+      - roles
+      example:
+        roles:
+        - editor
+        - reviewer
+    UpdateUserStatusRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+      example:
+        enabled: false
+    Governorate:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        name_eng:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+      example:
+        id: 1
+        name: بيت لحم
+        name_eng: Bethlehem
+        description: null
+    VillageName:
+      type: object
+      properties:
+        id:
+          type: integer
+        village_id:
+          type: integer
+        ar_name:
+          type: string
+        eng_name:
+          type: string
+          nullable: true
+        name_type:
+          type: string
+          nullable: true
+        is_preferred:
+          type: boolean
+        meaning:
+          type: string
+          nullable: true
+        source_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    Village:
+      type: object
+      properties:
+        id:
+          type: integer
+        current_name:
+          type: string
+        name_origin_ar:
+          type: string
+          nullable: true
+        name_origin_eng:
+          type: string
+          nullable: true
+        english_name:
+          type: string
+          nullable: true
+        eng_description:
+          type: string
+          nullable: true
+        arabic_description:
+          type: string
+          nullable: true
+        historical_overview_ar:
+          type: string
+          nullable: true
+        historical_overview_eng:
+          type: string
+          nullable: true
+        latitude:
+          type: string
+          nullable: true
+        longitude:
+          type: string
+          nullable: true
+        governorate_id:
+          type: integer
+          nullable: true
+        administrative_area:
+          type: string
+          nullable: true
+        elevation_meters:
+          type: string
+          nullable: true
+        land_area_dunums:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        record_status:
+          type: string
+          enum:
+          - draft
+          - published
+        image:
+          type: string
+          nullable: true
+        alt_image:
+          type: string
+          nullable: true
+      example:
+        id: 3
+        current_name: بتير
+        english_name: Battir
+        latitude: '31.724800'
+        longitude: '35.133900'
+        governorate_id: 1
+        administrative_area: Bethlehem
+        elevation_meters: '760.00'
+        land_area_dunums: '7000.000'
+        record_status: published
+    VillageDetails:
+      allOf:
+      - $ref: '#/components/schemas/Village'
+      - type: object
+        properties:
+          governorate:
+            allOf:
+            - $ref: '#/components/schemas/Governorate'
+            nullable: true
+          names:
+            type: array
+            items:
+              $ref: '#/components/schemas/VillageName'
+    VillageListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Village'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+      example:
+        data:
+        - id: 3
+          current_name: بتير
+          english_name: Battir
+          latitude: '31.724800'
+          longitude: '35.133900'
+          governorate_id: 1
+          administrative_area: Bethlehem
+          elevation_meters: '760.00'
+          land_area_dunums: '7000.000'
+          record_status: published
+        pagination:
+          page: 1
+          limit: 10
+          total: 1
+          totalPages: 1
+    CreateVillageRequest:
+      type: object
+      properties:
+        currentName:
+          type: string
+        englishName:
+          type: string
+          nullable: true
+        nameOriginAr:
+          type: string
+          nullable: true
+        nameOriginEng:
+          type: string
+          nullable: true
+        arabicDescription:
+          type: string
+          nullable: true
+        engDescription:
+          type: string
+          nullable: true
+        historicalOverviewAr:
+          type: string
+          nullable: true
+        historicalOverviewEng:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        governorateId:
+          type: integer
+          nullable: true
+        administrativeArea:
+          type: string
+          nullable: true
+        elevationMeters:
+          type: number
+          nullable: true
+        landAreaDunums:
+          type: number
+          nullable: true
+        image:
+          type: string
+          nullable: true
+        altImage:
+          type: string
+          nullable: true
+      required:
+      - currentName
+      example:
+        currentName: بتير
+        englishName: Battir
+        governorateId: 1
+        latitude: 31.7248
+        longitude: 35.1339
+    UpdateVillageRequest:
+      type: object
+      properties:
+        currentName:
+          type: string
+        englishName:
+          type: string
+          nullable: true
+        nameOriginAr:
+          type: string
+          nullable: true
+        nameOriginEng:
+          type: string
+          nullable: true
+        arabicDescription:
+          type: string
+          nullable: true
+        engDescription:
+          type: string
+          nullable: true
+        historicalOverviewAr:
+          type: string
+          nullable: true
+        historicalOverviewEng:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        governorateId:
+          type: integer
+          nullable: true
+        administrativeArea:
+          type: string
+          nullable: true
+        elevationMeters:
+          type: number
+          nullable: true
+        landAreaDunums:
+          type: number
+          nullable: true
+        image:
+          type: string
+          nullable: true
+        altImage:
+          type: string
+          nullable: true
+        recordStatus:
+          type: string
+          enum:
+          - draft
+          - published
+    VillageProfile:
+      type: object
+      properties:
+        village:
+          $ref: '#/components/schemas/VillageDetails'
+        population:
+          $ref: '#/components/schemas/PopulationRecordPage'
+        historicalEvents:
+          $ref: '#/components/schemas/HistoricalEventPage'
+        landmarks:
+          $ref: '#/components/schemas/LandmarkPage'
+        facilities:
+          $ref: '#/components/schemas/FacilityPage'
+        economicActivities:
+          $ref: '#/components/schemas/EconomicActivityPage'
+        agriculturalProducts:
+          type: object
+          additionalProperties: true
+        missing:
+          type: array
+          items:
+            type: string
+        generatedAt:
+          type: string
+          format: date-time
+    PopulationRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        referenceYear:
+          type: integer
+        population:
+          type: integer
+        typeOfFigure:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        conflicting:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 7
+        villageId: 3
+        referenceYear: 1945
+        population: 640
+        typeOfFigure: census
+        sourceId: 3
+        notes: null
+        conflicting: false
+        createdAt: '2026-10-17T16:26:00.000Z'
+        updatedAt: '2026-10-17T16:26:00.000Z'
+        verification:
+          status: pending
+          verifiedAt: null
+    CreatePopulationRecordRequest:
+      type: object
+      properties:
+        referenceYear:
+          type: integer
+        population:
+          type: integer
+        sourceId:
+          type: integer
+        typeOfFigure:
+          type: string
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+          maxLength: 100
+          description: Lowercase words joined by hyphens, e.g. `census`, `estimate`, `official-registry`.
+        notes:
+          type: string
+      required:
+      - referenceYear
+      - population
+      - sourceId
+      example:
+        referenceYear: 1945
+        population: 640
+        sourceId: 3
+        typeOfFigure: census
+        notes: Village statistics 1945
+    UpdatePopulationRecordRequest:
+      type: object
+      properties:
+        referenceYear:
+          type: integer
+        population:
+          type: integer
+        sourceId:
+          type: integer
+        typeOfFigure:
+          type: string
+          pattern: ^[a-z][a-z0-9]*(-[a-z0-9]+)*$
+          maxLength: 100
+          description: Lowercase words joined by hyphens, e.g. `census`, `estimate`, `official-registry`.
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+    PopulationRecordPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PopulationRecord'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    HistoricalEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        titleAr:
+          type: string
+        titleEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        eventDate:
+          type: string
+          format: date
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        conflicting:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 1
+        villageId: 3
+        titleAr: إدراج بتير في قائمة التراث العالمي
+        titleEng: Battir inscribed on the World Heritage List
+        descriptionAr: سُجلت بتير ضمن موقع أرض الزيتون والكروم.
+        descriptionEng: Battir was inscribed as part of the Land of Olives and Vines site.
+        eventDate: '2014-06-20'
+        sourceId: 2
+        conflicting: false
+        createdAt: '2026-10-20T20:16:21.000Z'
+        updatedAt: '2026-10-20T20:16:21.000Z'
+        verification: null
+    CreateHistoricalEventRequest:
+      type: object
+      properties:
+        titleAr:
+          type: string
+        titleEng:
+          type: string
+        descriptionAr:
+          type: string
+        descriptionEng:
+          type: string
+        eventDate:
+          type: string
+          format: date
+          description: '`YYYY-MM-DD`, a real day, year 1000 or later, not in the future.'
+        sourceId:
+          type: integer
+      required:
+      - titleAr
+      example:
+        titleAr: بناء محطة القطار
+        titleEng: Railway station built
+        eventDate: '1890-01-01'
+        sourceId: 2
+    UpdateHistoricalEventRequest:
+      type: object
+      properties:
+        titleAr:
+          type: string
+        titleEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        eventDate:
+          type: string
+          format: date
+          description: '`YYYY-MM-DD`, a real day, year 1000 or later, not in the future.'
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+    HistoricalEventPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoricalEvent'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    Landmark:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        type:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 4
+        villageId: 4
+        nameAr: برك سليمان
+        nameEng: Solomon's Pools
+        type: archaeological_site
+        descriptionAr: ثلاث برك مائية قديمة قرب القرية.
+        descriptionEng: Three ancient reservoirs near the village.
+        imageUrl: /uploads/landmarks/solomons-pools.jpg
+        sourceId: 8
+        createdAt: '2026-10-20T20:16:21.000Z'
+        updatedAt: '2026-10-20T20:16:21.000Z'
+        verification: null
+    CreateLandmarkRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+        type:
+          type: string
+          maxLength: 100
+          description: lowercase words joined by underscores, e.g. `historic_building`
+        descriptionAr:
+          type: string
+        descriptionEng:
+          type: string
+        imageUrl:
+          type: string
+          maxLength: 255
+          description: '`http(s)://` URL or a path starting with `/`'
+        sourceId:
+          type: integer
+      required:
+      - nameAr
+      example:
+        nameAr: برك سليمان
+        nameEng: Solomon's Pools
+        type: archaeological_site
+        sourceId: 8
+    UpdateLandmarkRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        type:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        imageUrl:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+    LandmarkPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Landmark'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    EconomicActivity:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        nameAr:
+          type: string
+          nullable: true
+        nameEng:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 2
+        villageId: 3
+        nameAr: الزراعة المدرّجة
+        nameEng: Terraced farming
+        sourceId: 5
+        createdAt: '2026-10-20T20:16:21.000Z'
+        verification: null
+    CreateEconomicActivityRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+        sourceId:
+          type: integer
+      required:
+      - nameAr
+      example:
+        nameAr: الزراعة المدرّجة
+        nameEng: Terraced farming
+        sourceId: 5
+    UpdateEconomicActivityRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+    EconomicActivityPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EconomicActivity'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    Facility:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        type:
+          type: string
+          nullable: true
+        count:
+          type: integer
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        conflicting:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 9
+        villageId: 3
+        nameAr: مدرسة بتير الأساسية
+        nameEng: Battir Elementary School
+        type: school
+        count: 1
+        sourceId: 5
+        conflicting: false
+        createdAt: '2026-10-20T20:16:21.000Z'
+        updatedAt: '2026-10-20T20:16:21.000Z'
+        verification: null
+    CreateFacilityRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+        type:
+          type: string
+        count:
+          type: integer
+        sourceId:
+          type: integer
+      required:
+      - nameAr
+      example:
+        nameAr: مدرسة بتير الأساسية
+        nameEng: Battir Elementary School
+        type: school
+        count: 1
+        sourceId: 5
+    UpdateFacilityRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        type:
+          type: string
+          nullable: true
+        count:
+          type: integer
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+    FacilityPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Facility'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    AgriculturalProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 1
+        nameAr: الزيتون
+        nameEng: Olives
+        descriptionAr: null
+        descriptionEng: null
+        verification: null
+    CreateAgriculturalProductRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+        descriptionAr:
+          type: string
+        descriptionEng:
+          type: string
+      required:
+      - nameAr
+      example:
+        nameAr: الزيتون
+        nameEng: Olives
+    UpdateAgriculturalProductRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+    AgriculturalProductPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgriculturalProduct'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    VillageProduct:
+      type: object
+      properties:
+        villageId:
+          type: integer
+        productId:
+          type: integer
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+      example:
+        villageId: 3
+        productId: 1
+        nameAr: الزيتون
+        nameEng: Olives
+        descriptionAr: null
+        descriptionEng: null
+        sourceId: 5
+    LinkVillageProductRequest:
+      type: object
+      properties:
+        productId:
+          type: integer
+        sourceId:
+          type: integer
+      required:
+      - productId
+      example:
+        productId: 1
+        sourceId: 5
+    UpdateVillageProductRequest:
+      type: object
+      properties:
+        sourceId:
+          type: integer
+          nullable: true
+    VillageProductPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VillageProduct'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    GeographyWarning:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    Geography:
+      type: object
+      properties:
+        villageId:
+          type: integer
+        currentName:
+          type: string
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        elevationMeters:
+          type: number
+          nullable: true
+        landAreaDunums:
+          type: number
+          nullable: true
+        governorateId:
+          type: integer
+          nullable: true
+        administrativeArea:
+          type: string
+          nullable: true
+        recordStatus:
+          type: string
+          nullable: true
+        missing:
+          type: array
+          items:
+            type: string
+            enum:
+            - coordinates
+            - elevation
+            - landArea
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeographyWarning'
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+    UpdateGeographyRequest:
+      type: object
+      properties:
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        elevationMeters:
+          type: number
+          nullable: true
+        landAreaDunums:
+          type: number
+          nullable: true
+      example:
+        latitude: 31.7248
+        longitude: 35.1339
+        elevationMeters: 760
+    GeographySuggestions:
+      type: object
+      properties:
+        villageId:
+          type: integer
+        provider:
+          type: string
+        cached:
+          type: boolean
+        elevation:
+          type: object
+          properties:
+            currentMeters:
+              type: number
+              nullable: true
+            suggestedMeters:
+              type: number
+              nullable: true
+            differenceMeters:
+              type: number
+              nullable: true
+            differsFromProvider:
+              type: boolean
+    NearbyVillage:
+      type: object
+      properties:
+        id:
+          type: integer
+        currentName:
+          type: string
+        englishName:
+          type: string
+          nullable: true
+    VillageRelation:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        relatedVillageId:
+          type: integer
+        nearbyVillage:
+          allOf:
+          - $ref: '#/components/schemas/NearbyVillage'
+          nullable: true
+        distanceKm:
+          type: number
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        conflicting:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeographyWarning'
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+    CreateVillageRelationRequest:
+      type: object
+      properties:
+        relatedVillageId:
+          type: integer
+        distanceKm:
+          type: number
+        description:
+          type: string
+        sourceId:
+          type: integer
+      required:
+      - relatedVillageId
+      example:
+        relatedVillageId: 5
+        distanceKm: 6.5
+        sourceId: 8
+    UpdateVillageRelationRequest:
+      type: object
+      properties:
+        distanceKm:
+          type: number
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+    VillageRelationPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VillageRelation'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    Source:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        type:
+          type: string
+          nullable: true
+        author:
+          type: string
+          nullable: true
+        organization:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        publicationDate:
+          type: string
+          nullable: true
+        accessedAt:
+          type: string
+          nullable: true
+        notes:
+          type: object
+          properties:
+            ar:
+              type: string
+              nullable: true
+            en:
+              type: string
+              nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          nullable: true
+      example:
+        id: 3
+        title: Village Statistics 1945
+        type: census
+        author: null
+        organization: Government of Palestine
+        url: null
+        reference: p. 22
+        publicationDate: '1945-01-01'
+        accessedAt: null
+        notes:
+          ar: null
+          en: null
+        createdAt: '2026-10-17T16:26:00.000Z'
+        verification:
+          status: verified
+          verifiedAt: '2026-10-18T09:00:00.000Z'
+    CreateSourceRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        type:
+          type: string
+          enum:
+          - book
+          - article
+          - archive
+          - census
+          - website
+          - oral-history
+          - map
+        author:
+          type: string
+        organization:
+          type: string
+        url:
+          type: string
+        reference:
+          type: string
+        publicationDate:
+          type: string
+        accessedAt:
+          type: string
+        notesAr:
+          type: string
+        notesEn:
+          type: string
+      required:
+      - title
+      - type
+      example:
+        title: Village Statistics 1945
+        type: census
+        organization: Government of Palestine
+        publicationDate: '1945-01-01'
+    UpdateSourceRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        type:
+          type: string
+          enum:
+          - book
+          - article
+          - archive
+          - census
+          - website
+          - oral-history
+          - map
+        author:
+          type: string
+          nullable: true
+        organization:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        publicationDate:
+          type: string
+          nullable: true
+        accessedAt:
+          type: string
+          nullable: true
+        notesAr:
+          type: string
+          nullable: true
+        notesEn:
+          type: string
+          nullable: true
+    SourcePage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    SourceUsage:
+      type: object
+      properties:
+        sourceId:
+          type: integer
+        total:
+          type: integer
+        usedBy:
+          type: object
+          additionalProperties:
+            type: integer
+      example:
+        sourceId: 3
+        total: 12
+        usedBy:
+          population-record: 10
+          landmark: 2
+    Verification:
+      type: object
+      properties:
+        id:
+          type: integer
+        entityType:
+          type: string
+        entityId:
+          type: integer
+        status:
+          type: string
+          enum:
+          - pending
+          - verified
+          - rejected
+        notes:
+          type: string
+          nullable: true
+        verifiedBy:
+          type: integer
+          nullable: true
+        verifiedAt:
+          type: string
+          format: date-time
+          nullable: true
+      example:
+        id: 14
+        entityType: population-record
+        entityId: 7
+        status: pending
+        notes: null
+        verifiedBy: null
+        verifiedAt: null
+    DecideVerificationRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - rejected
+        notes:
+          type: string
+      required:
+      - status
+      example:
+        status: verified
+        notes: Checked against the 1945 census
+    VerificationPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Verification'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        entityType:
+          type: string
+        entityId:
+          type: integer
+        action:
+          type: string
+          enum:
+          - create
+          - update
+          - delete
+          - verify
+          - reject
+        userId:
+          type: integer
+          nullable: true
+        changedFields:
+          type: array
+          items:
+            type: string
+        oldValue:
+          type: object
+          additionalProperties: true
+          nullable: true
+        newValue:
+          type: object
+          additionalProperties: true
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      example:
+        id: 31
+        entityType: population-record
+        entityId: 7
+        action: update
+        userId: 2
+        changedFields:
+        - population
+        oldValue:
+          population: 640
+        newValue:
+          population: 655
+        createdAt: '2026-10-20T20:16:21.000Z'
+    AuditLogPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    VillageRef:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          nullable: true
+    DataQualitySummary:
+      type: object
+      properties:
+        villages:
+          type: object
+          properties:
+            total:
+              type: integer
+            complete:
+              type: integer
+        openConflicts:
+          type: object
+          additionalProperties: true
+        issues:
+          type: object
+          additionalProperties: true
+        missing:
+          type: object
+          additionalProperties: true
+    ConflictGroup:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - population-record
+          - historical-event
+          - village-relation
+        village:
+          $ref: '#/components/schemas/VillageRef'
+        key:
+          type: object
+          additionalProperties: true
+        field:
+          type: string
+          enum:
+          - population
+          - eventDate
+          - distanceKm
+        open:
+          type: boolean
+        values:
+          type: array
+          items:
+            type: object
+            properties:
+              recordId:
+                type: integer
+              value:
+                oneOf:
+                - type: number
+                - type: string
+              source:
+                type: object
+                additionalProperties: true
+                nullable: true
+              verification:
+                type: object
+                additionalProperties: true
+                nullable: true
+              lastChange:
+                type: object
+                additionalProperties: true
+                nullable: true
+    DataIssue:
+      type: object
+      properties:
+        check:
+          type: string
+          enum:
+          - coordinates-outside-region
+          - population-jump
+          - distance-shorter-than-straight-line
+          - distance-too-long
+          - self-relation
+        village:
+          $ref: '#/components/schemas/VillageRef'
+        recordType:
+          type: string
+          enum:
+          - village
+          - population-record
+          - village-relation
+        recordId:
+          type: integer
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+    IncompleteVillage:
+      type: object
+      properties:
+        village:
+          $ref: '#/components/schemas/VillageRef'
+        missing:
+          type: array
+          items:
+            type: string
+    ConflictPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConflictGroup'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    IssuePage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataIssue'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    IncompletePage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncompleteVillage'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    GeoPlace:
+      type: object
+      properties:
+        name:
+          type: string
+        country:
+          type: string
+          nullable: true
+        countryCode:
+          type: string
+          nullable: true
+        region:
+          type: string
+          nullable: true
+        district:
+          type: string
+          nullable: true
+        elevationM:
+          type: number
+          nullable: true
+        featureCode:
+          type: string
+          nullable: true
+        providerId:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+    PlaceSearchResult:
+      type: object
+      properties:
+        provider:
+          type: string
+        cached:
+          type: boolean
+        places:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeoPlace'
+    ElevationResult:
+      type: object
+      properties:
+        provider:
+          type: string
+        cached:
+          type: boolean
+        latitude:
+          type: number
+        longitude:
+          type: number
+        elevationM:
+          type: number
+          nullable: true
+    GeoStatus:
+      type: object
+      properties:
+        provider:
+          type: string
+        circuit:
+          type: string
+          enum:
+          - closed
+          - open
+          - half-open
+        cacheEntries:
+          type: integer
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+      example:
+        status: ok
