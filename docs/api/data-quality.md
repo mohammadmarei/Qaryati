@@ -93,7 +93,7 @@ The same fact with different values in different records.
 | Field | Meaning |
 |---|---|
 | `open` | `true` while more than one value is not rejected |
-| `verification` | The value's review entry; use its `id` with `PATCH /verifications/{id}`. `null` for records loaded from the seed scripts, which have no review entry |
+| `verification` | The value's review entry; use its `id` with `PATCH /verifications/{id}`. `null` only for records inserted by hand in SQL without a review entry |
 | `lastChange` | The value's latest audit-log entry (who entered or last changed it, and when); full history: `GET /audit-logs?entityType=…&entityId=…` |
 
 **Resolving:** reject the values that are wrong, with a reason:

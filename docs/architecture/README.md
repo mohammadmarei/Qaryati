@@ -349,7 +349,7 @@ limits. Provider and settings: [ADR-0007](../adr/0007-external-geo-provider-port
 
 ```mermaid
 flowchart LR
-  callers["GeoController (/api/v1/geo)<br/>geography module (later)"] --> svc["GeoService<br/>cache (TTL + LRU, shared requests) ·<br/>circuit breaker · one 503 error"]
+  callers["GeoController (/api/v1/geo)<br/>geography (elevation suggestions)"] --> svc["GeoService<br/>cache (TTL + LRU, shared requests) ·<br/>circuit breaker · one 503 error"]
   svc --> port{{"GeoProvider (port)<br/>searchPlaces(query) · elevations(points)"}}
   port -. implemented by .-> adapter["OpenMeteoGeoProvider (adapter)<br/>HTTP client: timeout per attempt ·<br/>retry 429/5xx with back-off ·<br/>maps answers to our types"]
   adapter --> ext["Open-Meteo<br/>geocoding (GeoNames) ·<br/>elevation (Copernicus DEM)"]
@@ -408,17 +408,20 @@ The full conventions belong to `feature/api-docs`. The architecture only fixes t
 |---|---|
 | Docker Compose (MySQL 8.4, backend, optional frontend), health endpoint, non-root image | Done |
 | Entities for all tables | Done (`feature/database-schema`) — all 17 tables load on MySQL. The team schema and demo data (`qaryati schema.sql`, `qaryati_seed.sql`) load when the MySQL volume is first created; TypeORM migrations (`src/core/database/migrations`) run at startup on top of it |
-| Feature modules, controllers, services | Mostly done. `src/modules/` holds `auth`, `users`, `sources-provenance`, `audit-log`, `geo-provider`, `village`, `governorate`, `population`, `history-heritage`, `economy-facilities`, `village-profile` and `data-quality`. `geography` (`village_relations`, geographic facts) is done too; their entities still sit in `src/villages`, `src/village-names`, `src/governorates` and `src/village-relations` |
+| Feature modules, controllers, services | Done. `src/modules/` holds `auth`, `users`, `sources-provenance`, `audit-log`, `geo-provider`, `village`, `governorate`, `geography`, `population`, `history-heritage`, `economy-facilities`, `village-profile` and `data-quality`. The entities of `village`, `village_name`, `governorate` and `village_relations` still sit in `src/villages`, `src/village-names`, `src/governorates` and `src/village-relations` |
 | Config, logging, error format, validation, `/api/v1` prefix, pagination helpers | Done (`feature/core-config`) |
 | Auth, users and roles, CORS, rate limiting, first migration | Done (`feature/auth`, [ADR-0005](../adr/0005-authentication-jwt-scrypt-rate-limiting.md)) |
 | Sources, verification workflow, permission policy | Done (`feature/sources-provenance`, [ADR-0004](../adr/0004-permission-policy-and-verification-workflow.md)) |
-| Audit log (who changed what, when), written in the same transaction | Done (`feature/audit-log`, [ADR-0006](../adr/0006-audit-log-in-the-same-transaction.md)); recorded for sources, review decisions, population, history-heritage and economy-facilities |
+| Audit log (who changed what, when), written in the same transaction | Done (`feature/audit-log`, [ADR-0006](../adr/0006-audit-log-in-the-same-transaction.md)); recorded for sources, review decisions, villages, nearby-village links, population, history-heritage and economy-facilities |
 | External geo provider (Open-Meteo) with timeout, retry, circuit breaker and cache | Done (`feature/external-api`, [ADR-0007](../adr/0007-external-geo-provider-port-adapter.md)); `geography` uses `GeoService` for elevation suggestions |
-| Conflicting and incomplete data | Done ([ADR-0008](../adr/0008-conflicting-and-incomplete-data.md)): conflicts flagged in population and events, `missing` in the village profile, `/data-quality` reports for reviewers and editors |
-| Village list with search, filter, sort, pagination; village details and names | Done (`feature/villages`, FULLTEXT search: [ADR-0011](../adr/0011-performance-search-and-village-profile.md)) |
+| Village list with search, filter, sort, pagination; details and names; create, edit, delete with a publishing minimum | Done (`feature/villages`, `feature/villages-write`; FULLTEXT search: [ADR-0011](../adr/0011-performance-search-and-village-profile.md)) |
+| Geography: coordinates, elevation, land area, nearby villages with distances | Done (`feature/geography`) |
 | Population, history and heritage, economy and facilities | Done (`feature/population` [ADR-0009](../adr/0009-population-records.md), `feature/history-heritage` [ADR-0010](../adr/0010-history-heritage-events-and-landmarks.md), `feature/economy-facilities`) |
+| Conflicting and incomplete data | Done ([ADR-0008](../adr/0008-conflicting-and-incomplete-data.md)): conflicts flagged in population, events and nearby-village distances, publishing minimum, `missing` in the village profile, `/data-quality` reports. Open: public village reads still include drafts (decision 6) |
 | Whole village page in one request, cached | Done (`village-profile`, [ADR-0011](../adr/0011-performance-search-and-village-profile.md)) |
+| Unit tests, HTTP (e2e) tests with in-memory repositories | Done (`feature/tests`) |
 | k6 load tests, before/after measurements | Done ([performance report](../performance/README.md)) |
+| API documentation: one Markdown page per area, OpenAPI file for API-Dog | Done (`docs/api`) |
 
 **Database:** MySQL 8.4 ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). Docker Compose,
 `src/app.module.ts` and the entities all target it.

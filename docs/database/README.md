@@ -2,8 +2,8 @@
 
 The database is **MySQL 8.4** ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). The tables
 come from the team's base schema (`qaryati schema.sql`); later changes go through migrations in
-`backend/src/core/database/migrations`. This page describes the schema as it is on `main`: 17 tables,
-all `InnoDB`, character set `utf8mb4`.
+`backend/src/core/database/migrations`. This page describes the schema as it is on `main` after the
+migrations: 17 tables, all `InnoDB`, character set `utf8mb4`.
 
 ## 1. Overview
 
@@ -89,6 +89,7 @@ erDiagram
     varchar feature_to_homepage
     timestamp created_at
     timestamp updated_at
+    text search_text "normalised names, FULLTEXT ngram"
   }
   village_name {
     int id PK
@@ -287,6 +288,10 @@ the permission policy, e.g. `source`, `population-record`) and `entity_id` (whic
   ([ADR-0007](../adr/0007-external-geo-provider-port-adapter.md)).
 - **Provenance everywhere:** every content table has a nullable `source_id`, so each fact can cite where
   it comes from.
+- **Search:** a migration adds `village.search_text`, the village's names normalised (no diacritics or
+  tatweel, one form of alef) and kept in sync by the application, with a `FULLTEXT` index using the
+  `ngram` parser, so partial Arabic and English names are found through the index
+  ([ADR-0011](../adr/0011-performance-search-and-village-profile.md)).
 - **JSON** is used only where the shape varies by record type: `audit_logs.old_value` / `new_value`.
 
 ## 6. Known gaps (candidates for migrations)
