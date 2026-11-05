@@ -11,11 +11,16 @@ INSERT INTO `sources` (`id`, `title`, `author`, `organization`, `url`, `source_t
   (7, 'Traditional agriculture in the West Bank highlands (demo)', 'Qaryati research team', 'Qaryati Project', NULL, 'article', '2026-06-10', '2026-09-26 11:00:00', 'مقال تجريبي عن الزراعة التقليدية.', 'Demo article on traditional agriculture.', 'Battir, Artas, Deir Istiya, Bidya', 'Qaryati agriculture note'),
   (8, 'Cultural heritage sites survey (demo)', 'Qaryati field team', 'Qaryati Project', NULL, 'survey', '2026-07-20', '2026-09-27 16:00:00', 'مسح تجريبي للمواقع التراثية.', 'Demo heritage sites survey.', 'Sinjil, Artas, Jifna, Beita', 'Qaryati heritage survey');
 
+-- Demo accounts (local and test use only; change or remove them before any real deployment):
+--   admin@qaryati.test        admin-demo-2026
+--   editor@qaryati.test       editor-demo-2026
+--   reviewer@qaryati.test     reviewer-demo-2026
+--   contributor@qaryati.test  contributor-demo-2026
 INSERT INTO `users` (`id`, `email`, `full_name`, `password_hash`, `is_enabled`) VALUES
-  (1, 'admin@qaryati.test', 'Lina Haddad', '$2b$10$Q8pKVC4XiMaJ0BJP0BWal.qCml57vJxVkqX1MBRa1B8auvX9xgJa6', 1),
-  (2, 'editor@qaryati.test', 'Omar Khalil', '$2b$10$BMG0RjgIur0qq9taKez9DOcOiAb89e2HpfJBRbV0aPJhG9bx5OVsi', 1),
-  (3, 'reviewer@qaryati.test', 'Sara Nasser', '$2b$10$RPd9FaAVbpmA7R69GLUCNuLP/E95Agd39LUqspPEquM44z3jjo7EO', 1),
-  (4, 'contributor@qaryati.test', 'Yousef Amer', '$2b$10$xv3TEbqFhYNaO96bVf8/kOKYRu4lyVsETAlf.7/TYgBkjfbg4dhPu', 1);
+  (1, 'admin@qaryati.test', 'Lina Haddad', '$2b$10$at3rJ.ijFJHp306xIfuosuAioHBEXV1SJNyP9Escr0euem.397V3W', 1),
+  (2, 'editor@qaryati.test', 'Omar Khalil', '$2b$10$ou8ktsnXnHX4uW97X8AVQuUF8aRnA57i.NYRTfOdqOYZAzIB1zPL6', 1),
+  (3, 'reviewer@qaryati.test', 'Sara Nasser', '$2b$10$6ebxWdNjZmFTAZx.mGCjNeeXMUy0A.SKhcLL6Izt1CwpHSO.ewRQm', 1),
+  (4, 'contributor@qaryati.test', 'Yousef Amer', '$2b$10$qV7xlksAJ2BcZcQ7T6Xxqeac/EPVI/ETHDQkuHIK77UUxrKZeHOra', 1);
   
 INSERT INTO `user_roles` (`users_id`, `roles_id`) VALUES
   (1, 1),
@@ -201,8 +206,8 @@ INSERT INTO `verification` (`id`, `entity_type`, `entity_id`, `status`, `notes`,
   (6, 'village', 7, 'pending', 'Waiting for reviewer.', NULL, NULL),
   (7, 'village', 6, 'rejected', 'Missing sources for population figures.', 3, '2026-10-01 12:00:00'),
   (8, 'landmark', 3, 'verified', 'Convent details confirmed.', 3, '2026-10-02 13:00:00'),
-  (9, 'historical_event', 1, 'verified', 'Date matches the UNESCO page.', 3, '2026-10-02 13:15:00'),
-  (10, 'population_record', 1, 'pending', 'Needs an official figure.', NULL, NULL);
+  (9, 'historical-event', 1, 'verified', 'Date matches the UNESCO page.', 3, '2026-10-02 13:15:00'),
+  (10, 'population-record', 1, 'pending', 'Needs an official figure.', NULL, NULL);
 
 INSERT INTO `audit_logs` (`id`, `users_id`, `entity_type`, `entity_id`, `action`, `old_value`, `new_value`) VALUES
   (1, 1, 'village', 1, 'create', NULL, '{"current_name": "سنجل", "record_status": "draft"}'),
@@ -210,9 +215,26 @@ INSERT INTO `audit_logs` (`id`, `users_id`, `entity_type`, `entity_id`, `action`
   (3, 2, 'village', 3, 'update', '{"record_status": "draft"}', '{"record_status": "published"}'),
   (4, 1, 'village', 1, 'update', '{"record_status": "draft"}', '{"record_status": "published"}'),
   (5, 2, 'landmark', 3, 'create', NULL, '{"name_eng": "Hortus Conclusus convent"}'),
-  (6, 3, 'verification', 1, 'verify', '{"status": "pending"}', '{"status": "verified"}'),
+  (6, 3, 'village', 3, 'verify', '{"status": "pending"}', '{"status": "verified"}'),
   (7, 1, 'user', 4, 'create', NULL, '{"email": "contributor@qaryati.test"}'),
   (8, 1, 'village', 6, 'update', '{"record_status": "published"}', '{"record_status": "draft"}');
+
+-- Every seeded record without a review entry gets one as `pending`, so reviewers can verify or reject
+-- it through the API like any other record (entity types are the resource names of the permission policy).
+INSERT INTO `verification` (`entity_type`, `entity_id`, `status`, `notes`)
+SELECT t.entity_type, t.entity_id, 'pending', 'Loaded from the seed; not reviewed yet.'
+  FROM (
+    SELECT 'source' AS entity_type, id AS entity_id FROM `sources`
+    UNION ALL SELECT 'village', id FROM `village`
+    UNION ALL SELECT 'population-record', id FROM `population_records`
+    UNION ALL SELECT 'historical-event', id FROM `historical_events`
+    UNION ALL SELECT 'landmark', id FROM `landmarks`
+    UNION ALL SELECT 'economic-activity', id FROM `economic_activities`
+    UNION ALL SELECT 'facility', id FROM `facilities`
+    UNION ALL SELECT 'agricultural-product', id FROM `agricultural_products`
+    UNION ALL SELECT 'village-relation', id FROM `village_relations`
+  ) t
+ WHERE NOT EXISTS (SELECT 1 FROM `verification` v WHERE v.entity_type = t.entity_type AND v.entity_id = t.entity_id);
 
 COMMIT;
 SET FOREIGN_KEY_CHECKS = 1;
