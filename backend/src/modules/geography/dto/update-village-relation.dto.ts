@@ -1,4 +1,4 @@
-import { IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsInt, IsNumber, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { MAX_DISTANCE_KM } from '../geography-rules';
 
 const present = (_: unknown, v: unknown) => v !== null && v !== undefined;
