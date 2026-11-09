@@ -3825,6 +3825,7 @@ components:
           governorate:
             allOf:
             - $ref: '#/components/schemas/Governorate'
+            type: object
             nullable: true
           names:
             type: array
@@ -4034,6 +4035,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 7
@@ -4141,6 +4143,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 1
@@ -4249,6 +4252,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 4
@@ -4348,6 +4352,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 2
@@ -4427,6 +4432,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 9
@@ -4509,6 +4515,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 1
@@ -4668,6 +4675,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
     UpdateGeographyRequest:
       type: object
@@ -4733,6 +4741,7 @@ components:
         nearbyVillage:
           allOf:
           - $ref: '#/components/schemas/NearbyVillage'
+          type: object
           nullable: true
         distanceKm:
           type: number
@@ -4752,6 +4761,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
     CreateVillageRelationRequest:
       type: object
@@ -4837,6 +4847,7 @@ components:
         verification:
           allOf:
           - $ref: '#/components/schemas/VerificationSummary'
+          type: object
           nullable: true
       example:
         id: 3
