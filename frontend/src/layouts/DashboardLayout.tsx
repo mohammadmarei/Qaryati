@@ -32,8 +32,8 @@ export function DashboardLayout() {
         <div className="flex items-center gap-2 border-b border-gold/30 bg-gold-50 px-4 py-2 text-xs text-[#7a5f2b] sm:px-6 lg:px-8">
           <Info className="size-3.5 shrink-0" aria-hidden />
           {t(
-            'Demo workspace — changes are stored in this browser only and are not sent to any server.',
-            'مساحة عمل تجريبية — تُحفظ التغييرات في هذا المتصفح فقط ولا تُرسل إلى أي خادم.',
+            'Connected to the Qaryati API — every change is saved on the server, queued for review and written to the audit log.',
+            'متصل بواجهة قريتي — يُحفظ كل تعديل على الخادم ويدخل قائمة المراجعة ويُسجَّل في سجل التغييرات.',
           )}
         </div>
         <main key={location.pathname} className="flex-1 animate-fade-in px-4 py-6 sm:px-6 lg:px-8 lg:py-8">

@@ -49,9 +49,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       t: (en, ar) => (lang === 'ar' ? ar : en),
       pick: (v) => (v ? (lang === 'ar' ? v.ar || v.en : v.en || v.ar) : ''),
       formatNumber: (n) => numberFmt.format(n),
-      formatDate: (iso, opts = { year: 'numeric', month: 'short', day: 'numeric' }) =>
-        new Intl.DateTimeFormat(locale, opts).format(new Date(iso)),
+      // Missing or unreadable dates (records with an undocumented date) show as a dash instead of throwing.
+      formatDate: (iso, opts = { year: 'numeric', month: 'short', day: 'numeric' }) => {
+        const date = new Date(iso)
+        return iso && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat(locale, opts).format(date) : '—'
+      },
       formatRelative: (iso) => {
+        if (!iso || Number.isNaN(new Date(iso).getTime())) return '—'
         const diff = (new Date(iso).getTime() - Date.now()) / 1000
         const abs = Math.abs(diff)
         if (abs < 60) return rtf.format(Math.round(diff), 'second')

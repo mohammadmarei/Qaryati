@@ -60,6 +60,7 @@ The whole village page in one response: use it instead of one request per sectio
 ```json
 {
   "village": { "id": 3, "current_name": "بتير", "governorate": { "...": "..." }, "names": [ "..." ] },
+  "verification": { "status": "verified", "verifiedAt": "2026-09-28T07:20:00.000Z" },
   "population": { "data": [ "..." ], "meta": { "page": 1, "limit": 100, "totalItems": 3, "totalPages": 1 } },
   "historicalEvents": { "data": [ "..." ], "meta": { "...": "..." } },
   "landmarks": { "data": [ "..." ], "meta": { "...": "..." } },
@@ -75,8 +76,11 @@ The whole village page in one response: use it instead of one request per sectio
   `GET /villages/:id/historical-events`), up to 100 items; `meta.totalItems` says whether there are more.
 - `missing` lists what is not documented yet: `coordinates`, `governorate`, `elevation`, `landArea`,
   `population`, `history` (ADR-0008, decision 10).
+- `verification` is the review state of the village record itself (`null` when it has none).
 - The profile is cached for **30 seconds**: a change shows on it after at most 30 s (the section
   endpoints show it at once). Headers: `Cache-Control: public, max-age=30`, `X-Cache: HIT` or `MISS`.
+- A request with `Cache-Control: no-cache` skips the cached copy and stores the fresh one. The dashboard
+  sends it right after an edit, so editors see their change at once.
 
 ## Writing villages
 

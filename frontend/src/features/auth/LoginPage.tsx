@@ -9,6 +9,7 @@ import { roleLabels } from '@/i18n/labels'
 import { Checkbox, Field, Input, PasswordInput } from '@/components/forms/Fields'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/useAuth'
+import { DEMO_ACCOUNTS } from './demo-accounts'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
@@ -20,7 +21,7 @@ export function LoginPage() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const [authError, setAuthError] = useState(false)
+  const [authError, setAuthError] = useState<null | 'invalid' | 'disabled' | 'network' | 'rate-limited'>(null)
   useDocumentTitle(t('Log in', 'تسجيل الدخول'))
 
   const from = (location.state as { from?: string } | null)?.from ?? readSettings().startPage
@@ -39,22 +40,27 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '', remember: true } })
 
-  const welcome = (name: string) => toast.success(t(`Welcome back, ${name.split(' ')[0]}`, `أهلًا بعودتك، ${name.split(' ')[0]}`), t('Signed in to the demo workspace.', 'تم الدخول إلى مساحة العمل التجريبية.'))
+  const welcome = (name: string) => toast.success(t(`Welcome back, ${name.split(' ')[0]}`, `أهلًا بعودتك، ${name.split(' ')[0]}`), t('Signed in to the Qaryati workspace.', 'تم الدخول إلى مساحة عمل قريتي.'))
 
   const onSubmit = async (v: Values) => {
-    setAuthError(false)
+    setAuthError(null)
     const res = await login(v.email, v.password, v.remember)
     if (!res.ok) {
-      setAuthError(true)
+      setAuthError(res.error)
       return
     }
     welcome(res.user.name)
     navigate(from, { replace: true })
   }
 
-  const quick = (role: Role) => {
-    const u = loginAsRole(role)
-    welcome(u.name)
+  const quick = async (role: Role) => {
+    setAuthError(null)
+    const res = await loginAsRole(role)
+    if (!res.ok) {
+      setAuthError(res.error)
+      return
+    }
+    welcome(res.user.name)
     navigate(from, { replace: true })
   }
 
@@ -73,8 +79,22 @@ export function LoginPage() {
         <div role="alert" className="mt-6 flex animate-scale-in items-start gap-3 rounded-2xl border border-danger/30 bg-danger-50 p-4 text-sm text-danger">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="font-semibold">{t('Email or password is incorrect', 'البريد الإلكتروني أو كلمة المرور غير صحيحة')}</p>
-            <p className="mt-0.5 text-danger/80">{t('Use a demo account below, or check your details and try again.', 'استخدم أحد الحسابات التجريبية أدناه، أو تحقق من بياناتك وحاول مجددًا.')}</p>
+            <p className="font-semibold">
+              {authError === 'network'
+                ? t('The server cannot be reached', 'تعذّر الوصول إلى الخادم')
+                : authError === 'rate-limited'
+                  ? t('Too many attempts', 'محاولات كثيرة')
+                  : authError === 'disabled'
+                    ? t('This account is disabled', 'هذا الحساب معطّل')
+                    : t('Email or password is incorrect', 'البريد الإلكتروني أو كلمة المرور غير صحيحة')}
+            </p>
+            <p className="mt-0.5 text-danger/80">
+              {authError === 'network'
+                ? t('Check that the backend is running, then try again.', 'تأكد من أن الخادم يعمل ثم حاول مجددًا.')
+                : authError === 'rate-limited'
+                  ? t('Wait a minute, then try again.', 'انتظر دقيقة ثم حاول مجددًا.')
+                  : t('Use a demo account below, or check your details and try again.', 'استخدم أحد الحسابات التجريبية أدناه، أو تحقق من بياناتك وحاول مجددًا.')}
+            </p>
           </div>
         </div>
       )}
@@ -108,8 +128,8 @@ export function LoginPage() {
           <button
             type="button"
             onClick={() => {
-              setValue('email', 'lina.haddad@qaryati.demo', { shouldValidate: true })
-              setValue('password', 'qaryati123', { shouldValidate: true })
+              setValue('email', DEMO_ACCOUNTS.admin.email, { shouldValidate: true })
+              setValue('password', DEMO_ACCOUNTS.admin.password, { shouldValidate: true })
             }}
             className="text-xs font-medium text-olive hover:text-accent-dark"
           >
@@ -124,7 +144,7 @@ export function LoginPage() {
             <button
               key={r.role}
               type="button"
-              onClick={() => quick(r.role)}
+              onClick={() => void quick(r.role)}
               className="flex flex-col items-center gap-1.5 rounded-xl border border-stone-line bg-white px-2 py-3 text-xs font-medium text-ink transition hover:border-olive-300 hover:text-forest"
             >
               <r.icon className="size-4 text-olive" aria-hidden />

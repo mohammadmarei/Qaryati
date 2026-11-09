@@ -11,9 +11,9 @@ import { Dialog } from '@/components/ui/Dialog'
 import { Stepper } from '@/components/ui/Stepper'
 import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
+import { ApiError } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
-import { sleep } from '@/utils/misc'
 import { buildVillageSchema, emptyValues, stepFields, valuesFromVillage, villageFromValues, type VillageFormValues } from './schema'
 import { AdminStep, AgricultureStep, BasicStep, FacilitiesStep, GeoStep, HeritageStep, HistoryStep, NamesStep, PopulationStep, SourcesStep } from './Steps'
 
@@ -22,7 +22,7 @@ const stepComponents = [BasicStep, NamesStep, AdminStep, GeoStep, PopulationStep
 export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
   const { id } = useParams()
   const { t, pick } = useI18n()
-  const { villages, population, saveVillage, setVillagePopulation, addSubmission } = useData()
+  const { villages, population, saveVillage, setVillagePopulation } = useData()
   const { user } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
@@ -77,7 +77,7 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
       <EmptyState
         icon={<Compass className="size-7" />}
         title={t('Village not found', 'القرية غير موجودة')}
-        description={t('It may have been deleted from this demo workspace.', 'ربما حُذفت من مساحة العمل التجريبية.')}
+        description={t('It may have been deleted.', 'ربما حُذفت.')}
         action={<ButtonLink to="/dashboard/villages">{t('Back to villages', 'العودة إلى القرى')}</ButtonLink>}
       />
     )
@@ -98,23 +98,29 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
     goTo(Math.min(step + 1, stepFields.length - 1))
   }
 
-  /** Draft saves tolerate incomplete data: fill safe fallbacks rather than blocking. */
-  const persist = (values: VillageFormValues, statusOverride?: VillageFormValues['status']) => {
-    const center = governorateById(values.governorateId)?.center ?? { lat: 31.9, lng: 35.2 }
+  /**
+   * Saves through the API: the village row, its sections, then its population series. Draft saves accept
+   * incomplete data, but never invent it: coordinates left empty stay "not documented" (ADR-0008); the
+   * server refuses to publish without them.
+   */
+  const persist = async (values: VillageFormValues, statusOverride?: VillageFormValues['status']) => {
     const validNum = (s: string) => s.trim() !== '' && !Number.isNaN(Number(s))
     const sanitized: VillageFormValues = {
       ...values,
       status: statusOverride ?? values.status,
-      lat: validNum(values.lat) ? values.lat : String(center.lat),
-      lng: validNum(values.lng) ? values.lng : String(center.lng),
+      lat: validNum(values.lat) ? values.lat : '',
+      lng: validNum(values.lng) ? values.lng : '',
       population: values.population.filter((p) => validNum(p.year) && validNum(p.population)),
     }
     const current = existing ?? villages.find((v) => v.id === draftId)
-    const { village, population: records } = villageFromValues(sanitized, current, user?.id ?? 'u-1', villages.map((v) => v.id))
-    saveVillage(village, current ? 'update' : 'create')
-    setVillagePopulation(village.id, records)
-    return village
+    const { village, population: records } = villageFromValues(sanitized, current, user?.id ?? '', villages.map((v) => v.id))
+    const savedId = await saveVillage(village, current ? 'update' : 'create')
+    await setVillagePopulation(savedId, records.map((r) => ({ ...r, villageId: savedId })))
+    return { ...village, id: savedId }
   }
+
+  const failed = (title: string, error: unknown) =>
+    toast.error(title, error instanceof ApiError ? error.userMessage : t('Unexpected error', 'خطأ غير متوقع'))
 
   const saveDraft = async () => {
     const ok = await trigger(['nameAr', 'nameEn'])
@@ -124,12 +130,16 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
       return
     }
     setSavingDraft(true)
-    await sleep(600)
-    const v = persist(getValues(), mode === 'create' ? 'draft' : undefined)
-    setDraftId(v.id)
-    setSavingDraft(false)
-    methods.reset(getValues())
-    toast.success(t('Draft saved', 'تم حفظ المسودة'), t('Stored locally in this browser.', 'حُفظت محليًا في هذا المتصفح.'))
+    try {
+      const v = await persist(getValues(), mode === 'create' ? 'draft' : undefined)
+      setDraftId(v.id)
+      methods.reset(getValues())
+      toast.success(t('Draft saved', 'تم حفظ المسودة'), t('Saved on the server as a draft.', 'حُفظت على الخادم كمسودة.'))
+    } catch (error) {
+      failed(t('The draft was not saved', 'لم تُحفظ المسودة'), error)
+    } finally {
+      setSavingDraft(false)
+    }
   }
 
   const onInvalid = (errs: FieldErrors<VillageFormValues>) => {
@@ -140,25 +150,22 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
 
   const confirmSave = async () => {
     setSubmitting(true)
-    await sleep(800)
     const values = getValues()
-    // Contributors cannot publish directly; their work goes to review.
-    const status = mode === 'create' && (user?.role === 'contributor' || values.status === 'draft') ? 'pending' : values.status
-    const v = persist(values, status)
-    if (status === 'pending') {
-      addSubmission({
-        villageId: v.id,
-        kind: mode === 'create' ? 'new-village' : 'edit',
-        summary: mode === 'create' ? { en: 'New village profile', ar: 'ملف قرية جديد' } : { en: 'Profile edits', ar: 'تعديلات على الملف' },
-        changes: [{ field: 'profile', after: `${v.name.en} / ${v.name.ar}` }],
-      })
+    // Contributors cannot publish: the server keeps their village as a draft until an editor publishes it.
+    const status = user?.role === 'contributor' ? 'draft' : values.status
+    try {
+      await persist(values, status)
+    } catch (error) {
+      setSubmitting(false)
+      failed(t('The village was not saved', 'لم تُحفظ القرية'), error)
+      return
     }
     setSubmitting(false)
     setConfirmOpen(false)
     leaveAllowed.current = true
     toast.success(
-      mode === 'create' ? t('Village submitted', 'تم إرسال القرية') : t('Changes saved', 'تم حفظ التغييرات'),
-      status === 'pending' ? t('It is now in the review queue (demo).', 'أصبحت الآن في قائمة المراجعة (تجريبي).') : t('Saved locally in this demo workspace.', 'حُفظت محليًا في مساحة العمل التجريبية.'),
+      mode === 'create' ? t('Village saved', 'تم حفظ القرية') : t('Changes saved', 'تم حفظ التغييرات'),
+      t('Every change is now in the review queue.', 'أصبح كل تعديل الآن في قائمة المراجعة.'),
     )
     navigate('/dashboard/villages')
   }

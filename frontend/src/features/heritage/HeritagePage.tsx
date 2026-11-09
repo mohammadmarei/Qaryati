@@ -16,6 +16,7 @@ import { SearchBar } from '@/components/ui/Misc'
 import { Pagination } from '@/components/ui/Pagination'
 import { TabPanel, Tabs } from '@/components/ui/Tabs'
 import { useData } from '@/hooks/useData'
+import { errorMessage } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { normalizeSearch, paginate, uid } from '@/utils/misc'
@@ -70,8 +71,9 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
       })
   }, [open, entry, reset, section])
 
-  const onSubmit = (v: Values) => {
-    saveHeritage({
+  const onSubmit = async (v: Values) => {
+    try {
+      await saveHeritage({
       id: entry?.id ?? uid('he'),
       section,
       villageId: v.villageId,
@@ -80,7 +82,11 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
       category: hasCategory ? v.category : undefined,
       period: hasPeriod && v.period ? v.period : undefined,
       updatedAt: new Date().toISOString(),
-    })
+      })
+    } catch (error) {
+      toast.error(t('The entry was not saved', 'لم يُحفظ المدخل'), errorMessage(error))
+      return
+    }
     toast.success(entry ? t('Entry updated', 'تم تحديث المدخل') : t('Entry added', 'تمت إضافة المدخل'))
     onClose()
   }
@@ -329,10 +335,13 @@ export function HeritagePage() {
         title={t('Delete this entry?', 'حذف هذا المدخل؟')}
         description={toDelete ? `“${pick(toDelete.title)}”` : undefined}
         confirmLabel={t('Delete', 'حذف')}
-        onConfirm={() => {
-          if (toDelete) {
-            deleteHeritage(toDelete.id)
+        onConfirm={async () => {
+          if (!toDelete) return
+          try {
+            await deleteHeritage(toDelete.id)
             toast.success(t('Entry deleted', 'تم حذف المدخل'))
+          } catch (error) {
+            toast.error(t('The entry was not deleted', 'لم يُحذف المدخل'), errorMessage(error))
           }
         }}
       />

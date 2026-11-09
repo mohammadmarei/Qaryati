@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/Dialog'
 import { SearchBar } from '@/components/ui/Misc'
 import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
+import { errorMessage } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { can } from '../auth/permissions'
@@ -178,16 +179,20 @@ export function VillagesManagementPage() {
         description={
           toDelete
             ? t(
-                `“${toDelete.name.en}” and its population records will be removed from this demo workspace.`,
-                `سيُحذف ملف «${toDelete.name.ar}» وسجلاته السكانية من مساحة العمل التجريبية.`,
+                `“${toDelete.name.en}” and its population records will be removed. Only admins can delete.`,
+                `سيُحذف ملف «${toDelete.name.ar}» وسجلاته السكانية. الحذف للمشرفين فقط.`,
               )
             : undefined
         }
         confirmLabel={t('Delete village', 'حذف القرية')}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!toDelete) return
-          deleteVillage(toDelete.id)
-          toast.success(t('Village deleted', 'تم حذف القرية'), t('Removed locally. Reset demo data in Settings to restore it.', 'حُذفت محليًا. يمكنك استعادتها بإعادة ضبط البيانات من الإعدادات.'))
+          try {
+            await deleteVillage(toDelete.id)
+            toast.success(t('Village deleted', 'تم حذف القرية'), t('Its records were removed first; every removal is in the audit log.', 'حُذفت سجلاتها أولًا، وكل حذف مسجّل في سجل التغييرات.'))
+          } catch (error) {
+            toast.error(t('The village was not deleted', 'لم تُحذف القرية'), errorMessage(error))
+          }
         }}
       />
     </div>

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
 import { SearchBar } from '@/components/ui/Misc'
 import { useData } from '@/hooks/useData'
+import { errorMessage } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/utils/cn'
@@ -66,9 +67,14 @@ function SourceDialog({ open, onClose, source }: { open: boolean; onClose: () =>
       })
   }, [open, source, reset])
 
-  const onSubmit = (v: Values) => {
+  const onSubmit = async (v: Values) => {
     const note = v.noteAr || v.noteEn ? { ar: v.noteAr, en: v.noteEn } : undefined
-    saveSource({ id: source?.id ?? uid('src'), title: v.title, type: v.type, author: v.author || undefined, organization: v.organization || undefined, reference: v.reference, url: v.url || undefined, publishedAt: v.publishedAt, villageIds: v.villageIds, note })
+    try {
+      await saveSource({ id: source?.id ?? uid('src'), title: v.title, type: v.type, author: v.author || undefined, organization: v.organization || undefined, reference: v.reference, url: v.url || undefined, publishedAt: v.publishedAt, villageIds: v.villageIds, note })
+    } catch (error) {
+      toast.error(t('The source was not saved', 'لم يُحفظ المصدر'), errorMessage(error))
+      return
+    }
     toast.success(source ? t('Source updated', 'تم تحديث المصدر') : t('Source added', 'تمت إضافة المصدر'))
     onClose()
   }
@@ -308,10 +314,13 @@ export function SourcesPage() {
         title={t('Delete this source?', 'حذف هذا المصدر؟')}
         description={toDelete ? `“${toDelete.title}”` : undefined}
         confirmLabel={t('Delete source', 'حذف المصدر')}
-        onConfirm={() => {
-          if (toDelete) {
-            deleteSource(toDelete.id)
+        onConfirm={async () => {
+          if (!toDelete) return
+          try {
+            await deleteSource(toDelete.id)
             toast.success(t('Source deleted', 'تم حذف المصدر'))
+          } catch (error) {
+            toast.error(t('The source was not deleted', 'لم يُحذف المصدر'), errorMessage(error))
           }
         }}
       >

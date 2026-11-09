@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
 import { ChartCard, StatCard } from '@/components/ui/StatCard'
 import { useData } from '@/hooks/useData'
+import { errorMessage } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { uid } from '@/utils/misc'
@@ -57,8 +58,13 @@ function RecordDialog({ open, onClose, villageId, record, existingYears }: { ope
       )
   }, [open, record, reset])
 
-  const onSubmit = (v: Values) => {
-    savePopulation({ id: record?.id ?? uid('pop'), villageId, year: Number(v.year), population: Number(v.population), kind: v.kind, sourceId: v.sourceId, note: v.note || undefined })
+  const onSubmit = async (v: Values) => {
+    try {
+      await savePopulation({ id: record?.id ?? uid('pop'), villageId, year: Number(v.year), population: Number(v.population), kind: v.kind, sourceId: v.sourceId, note: v.note || undefined })
+    } catch (error) {
+      toast.error(t('The record was not saved', 'لم يُحفظ السجل'), errorMessage(error))
+      return
+    }
     toast.success(record ? t('Record updated', 'تم تحديث السجل') : t('Record added', 'تمت إضافة السجل'))
     onClose()
   }
@@ -254,10 +260,13 @@ export function PopulationPage() {
         title={t('Delete this record?', 'حذف هذا السجل؟')}
         description={toDelete ? t(`The ${toDelete.year} figure will be removed.`, `سيُحذف رقم عام ${toDelete.year}.`) : undefined}
         confirmLabel={t('Delete', 'حذف')}
-        onConfirm={() => {
-          if (toDelete) {
-            deletePopulation(toDelete.id)
+        onConfirm={async () => {
+          if (!toDelete) return
+          try {
+            await deletePopulation(toDelete.id)
             toast.success(t('Record deleted', 'تم حذف السجل'))
+          } catch (error) {
+            toast.error(t('The record was not deleted', 'لم يُحذف السجل'), errorMessage(error))
           }
         }}
       />

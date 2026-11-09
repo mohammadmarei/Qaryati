@@ -14,6 +14,7 @@ import { Avatar } from '@/components/ui/Misc'
 import { Tabs } from '@/components/ui/Tabs'
 import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
+import { errorMessage } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { cn } from '@/utils/cn'
@@ -36,14 +37,19 @@ function DecisionDialog({ submission, action, onClose }: { submission: Submissio
     onClose()
   }
 
-  const confirm = () => {
+  const confirm = async () => {
     if (reason.trim().length < 10) {
       setError(t('Please give a reason of at least 10 characters', 'يرجى كتابة سبب لا يقل عن 10 أحرف'))
       return
     }
     if (!submission || !action) return
-    reviewSubmission(submission.id, action, reason.trim())
-    toast.success(isReject ? t('Submission rejected', 'تم رفض المساهمة') : t('Changes requested', 'تم طلب تعديلات'), t('The contributor would be notified in a live system.', 'سيُبلَّغ المساهم في النظام الفعلي.'))
+    try {
+      await reviewSubmission(submission.id, action, reason.trim())
+    } catch (err) {
+      toast.error(t('The decision was not saved', 'لم يُحفظ القرار'), errorMessage(err))
+      return
+    }
+    toast.success(isReject ? t('Submission rejected', 'تم رفض المساهمة') : t('Changes requested', 'تم طلب تعديلات'), t('The reason is stored with the review entry.', 'حُفظ السبب مع قرار المراجعة.'))
     close()
   }
 
@@ -106,9 +112,13 @@ export function ReviewsPage() {
   const current = submissions.find((s) => s.id === viewing) ?? null
   const decisionSub = submissions.find((s) => s.id === decision?.id) ?? null
 
-  const approve = (s: Submission) => {
-    reviewSubmission(s.id, 'approved')
-    toast.success(t('Submission approved', 'تم قبول المساهمة'), t('The village record is now marked verified and published (demo).', 'أصبح سجل القرية موثّقًا ومنشورًا (تجريبي).'))
+  const approve = async (s: Submission) => {
+    try {
+      await reviewSubmission(s.id, 'approved')
+      toast.success(t('Submission approved', 'تم قبول المساهمة'), t('The record is now marked verified.', 'أصبح السجل موثّقًا.'))
+    } catch (error) {
+      toast.error(t('The decision was not saved', 'لم يُحفظ القرار'), errorMessage(error))
+    }
   }
 
   const recentDecisions = submissions
