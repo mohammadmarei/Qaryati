@@ -19,12 +19,10 @@ import { GovernorateModule } from './modules/governorate/governorate.module';
 
 // Entities not yet owned by a feature module. Each owner moves theirs into
 // src/modules/<name>/entities and registers them with TypeOrmModule.forFeature().
-import { VillageRelation } from './village-relations/village-relation.entity';
 import { Governorate } from './governorates/governorate.entity';
 import { VillageName } from './village-names/village-name.entity';
 
 const entities = [
-  VillageRelation,
   Governorate,
   VillageName,
 ];
