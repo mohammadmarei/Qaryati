@@ -38,6 +38,18 @@ describe('buildConfig', () => {
     expect(buildConfig({ ...base, NODE_ENV: 'production' }).http.corsOrigins).toEqual([]);
   });
 
+  it('treats empty optional variables as not set, as .env.example and Docker Compose pass them', () => {
+    const config = buildConfig({ ...base, INITIAL_ADMIN_EMAIL: '', INITIAL_ADMIN_PASSWORD: '', CORS_ORIGINS: '', LOG_LEVEL: ' ' });
+
+    expect(config.auth.initialAdmin).toBeUndefined();
+    expect(config.logging.level).toBe('debug');
+  });
+
+  it('still refuses an empty required variable, naming it', () => {
+    expect(() => buildConfig({ ...base, JWT_SECRET: '' })).toThrow(/JWT_SECRET/);
+    expect(() => buildConfig({ ...base, DB_PASSWORD: '  ' })).toThrow(/DB_PASSWORD/);
+  });
+
   it('rejects a short JWT secret', () => {
     expect(() => buildConfig({ ...base, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET must be at least 32 characters/);
   });

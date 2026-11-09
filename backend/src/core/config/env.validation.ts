@@ -173,7 +173,11 @@ export class EnvironmentVariables {
 }
 
 export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables {
-  const env = plainToInstance(EnvironmentVariables, raw, { enableImplicitConversion: true });
+  // An empty variable means "not set": `.env.example` leaves optional settings empty (INITIAL_ADMIN_EMAIL=),
+  // and Docker Compose passes them on as "". Without this, an optional email that is "" fails @IsEmail and
+  // the app refuses to start; a required one that is "" still fails, now as missing.
+  const set = Object.fromEntries(Object.entries(raw).filter(([, v]) => !(typeof v === 'string' && v.trim() === '')));
+  const env = plainToInstance(EnvironmentVariables, set, { enableImplicitConversion: true });
   const errors = validateSync(env, { skipMissingProperties: false });
 
   if (errors.length > 0) {
