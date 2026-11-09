@@ -76,9 +76,8 @@ Village page:
     or a shorter TTL.
   - Searches for words that match nearly every village still rank all of them (about 150 ms of database
     time with 20,000 matches). The index cannot avoid ranking every match.
-  - The search query is raw SQL, so the compiler does not check it; it is covered by the live test
-    against MySQL in this branch and needs an integration test (`feature/testing`).
+  - The search query is raw SQL, so the compiler does not check it; the integration tests against MySQL
+    (`backend/test/integration/search.int-spec.ts`) cover it.
 - **Follow-up:**
   - The frontend village page uses `/villages/:id/profile` instead of the eight section requests.
-  - `feature/testing`: integration tests against MySQL for the search query and the profile.
   - Rerun `perf/` after large data or schema changes and update the report.

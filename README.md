@@ -294,13 +294,27 @@ full ERD, the relations and delete rules, and the constraints still worth adding
 In `backend/`:
 
 ```bash
-npm test             # unit tests (services, rules, guards, resilience)
-npm run test:e2e     # HTTP tests: the real Nest app, routes, guards, validation, error format
-npm run test:cov     # unit tests with coverage
+npm test                  # unit tests (services, rules, guards, resilience)
+npm run test:e2e          # HTTP tests: the real Nest app, routes, guards, validation, error format
+npm run test:integration  # the whole app on a real MySQL (needs the test database, below)
+npm run test:cov          # unit tests with coverage
 ```
 
-The HTTP tests start the real application with in-memory repositories and a test sign-in, so they need no
-database. The SQL itself was checked against MySQL with the demo data and the large synthetic seed.
+The HTTP tests (`test:e2e`) start the real application with in-memory repositories and a test sign-in, so
+they need no database.
+
+The integration tests (`test/integration`) run the complete application, as `main.ts` builds it, against a
+real MySQL loaded with the team schema and demo data: migrations, raw SQL (FULLTEXT search with
+`COUNT(*) OVER ()`, the conflict queries), transactions that write the review entry and the audit row with
+each change, JWT sign-in with the demo accounts, and the delete rules. They use their own database, so
+your dev data is never touched:
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait   # from the repository root: a fresh test MySQL
+cd backend && npm run test:integration
+docker compose -f docker-compose.test.yml down           # nothing is kept (the data lives in memory)
+```
+
 Load tests use k6 ([perf/README.md](perf/README.md)).
 
 ## 13. Performance
