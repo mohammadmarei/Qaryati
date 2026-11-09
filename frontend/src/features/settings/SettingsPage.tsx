@@ -371,11 +371,9 @@ export function SettingsPage() {
           "ستُحذف جميع التغييرات المحلية — القرى الجديدة والتعديلات والحذف وقرارات المراجعة.",
         )}
         confirmLabel={t("Reset data", "إعادة الضبط")}
-        onConfirm={() => {
-          resetDemoData();
-          toast.success(
-            t("Demo data restored", "تمت استعادة البيانات التجريبية"),
-          );
+        onConfirm={async () => {
+          await resetDemoData();
+          toast.success(t("Data reloaded from the server", "أُعيد تحميل البيانات من الخادم"));
         }}
       />
     </div>

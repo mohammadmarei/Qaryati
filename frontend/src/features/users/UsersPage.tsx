@@ -17,6 +17,7 @@ import { Avatar, SearchBar } from '@/components/ui/Misc'
 import { StatCard } from '@/components/ui/StatCard'
 import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
+import { errorMessage } from '@/api/client'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { normalizeSearch } from '@/utils/misc'
@@ -57,10 +58,15 @@ function EditUserDialog({ user, onClose, isSelf }: { user: User | null; onClose:
     if (user) reset({ name: user.name, organization: user.organization ?? '', role: user.role, active: user.active })
   }, [user, reset])
 
-  const apply = (v: Values) => {
+  const apply = async (v: Values) => {
     if (!user) return
-    updateUser(user.id, { name: v.name, organization: v.organization || undefined, role: v.role, active: v.active })
-    toast.success(t('User updated', 'تم تحديث المستخدم'), v.role !== user.role ? t(`Role changed to ${roleLabels[v.role].en} (simulated).`, `تم تغيير الدور إلى ${roleLabels[v.role].ar} (محاكاة).`) : undefined)
+    try {
+      await updateUser(user.id, { name: v.name, organization: v.organization || undefined, role: v.role, active: v.active })
+    } catch (error) {
+      toast.error(t('The user was not updated', 'لم يُحدَّث المستخدم'), errorMessage(error))
+      return
+    }
+    toast.success(t('User updated', 'تم تحديث المستخدم'), v.role !== user.role ? t(`Role changed to ${roleLabels[v.role].en}.`, `تم تغيير الدور إلى ${roleLabels[v.role].ar}.`) : undefined)
     onClose()
   }
 
@@ -236,7 +242,7 @@ export function UsersPage() {
     },
   ]
 
-  const header = <PageHeader title={t('User management', 'إدارة المستخدمين')} description={t('Team members, their roles and account status. Changes here are simulated locally.', 'أعضاء الفريق وأدوارهم وحالة حساباتهم. التغييرات هنا محاكاة محلية.')} />
+  const header = <PageHeader title={t('User management', 'إدارة المستخدمين')} description={t('Team members, their roles and account status. Role and status changes are saved on the server.', 'أعضاء الفريق وأدوارهم وحالة حساباتهم. تُحفظ تغييرات الدور والحالة على الخادم.')} />
 
   if (!can.manageUsers(me?.role)) {
     return (
@@ -286,10 +292,14 @@ export function UsersPage() {
         title={toggling?.active ? t('Deactivate this account?', 'إيقاف هذا الحساب؟') : t('Activate this account?', 'تفعيل هذا الحساب؟')}
         description={toggling ? `${toggling.name} — ${toggling.email}` : undefined}
         confirmLabel={toggling?.active ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!toggling) return
-          updateUser(toggling.id, { active: !toggling.active })
-          toast.success(toggling.active ? t('Account deactivated (simulated)', 'تم إيقاف الحساب (محاكاة)') : t('Account activated (simulated)', 'تم تفعيل الحساب (محاكاة)'))
+          try {
+            await updateUser(toggling.id, { active: !toggling.active })
+            toast.success(toggling.active ? t('Account deactivated', 'تم إيقاف الحساب') : t('Account activated', 'تم تفعيل الحساب'))
+          } catch (error) {
+            toast.error(t('The account was not changed', 'لم يتغيّر الحساب'), errorMessage(error))
+          }
         }}
       />
     </div>

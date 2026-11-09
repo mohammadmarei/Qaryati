@@ -7,8 +7,8 @@ review, and every change is logged.
 
 The project is the backend for the Advanced Software Engineering course (Fall 2026). Its focus is the
 engineering around the features: architecture and its decisions, data quality, security, testing,
-performance under load, Docker and documentation. A React + TypeScript frontend is included and can be
-served next to the API.
+performance under load, Docker and documentation. A React + TypeScript frontend is connected to the API:
+the public site and the team dashboard read and write through it ([frontend/README.md](frontend/README.md)).
 
 ## Contents
 

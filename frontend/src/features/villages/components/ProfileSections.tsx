@@ -214,8 +214,8 @@ export function Agriculture({ village }: { village: Village }) {
         <div>
           <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Local economy', 'الاقتصاد المحلي')}</h3>
           <ul className="flex flex-wrap gap-2">
-            {economy.map((e) => (
-              <li key={e.en} className="rounded-full border border-stone-line bg-white px-3.5 py-1.5 text-[13px] text-[#475569]">
+            {economy.map((e, i) => (
+              <li key={`${e.en}-${i}`} className="rounded-full border border-stone-line bg-white px-3.5 py-1.5 text-[13px] text-[#475569]">
                 {pick(e)}
               </li>
             ))}

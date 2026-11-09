@@ -1,75 +1,63 @@
-# React + TypeScript + Vite
+# Qaryati frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript (Vite) app for the public site (villages, village pages, map) and the team dashboard
+(villages, population, history and heritage, sources, reviews, users, audit log). All data comes from the
+Qaryati API; nothing is stored in the browser except the session and display preferences.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+With Docker, from the repository root (nginx serves the app on http://localhost:8080 and forwards `/api` to
+the backend container):
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+docker compose --profile frontend up --build -d
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+For development, with the backend running on http://localhost:3000:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cd frontend
+npm ci
+npm run dev        # http://localhost:5173 — Vite forwards /api to the backend
+npm run build      # type-check and production build
+npm run lint
 ```
+
+`VITE_API_PROXY=http://localhost:3001 npm run dev` points the dev server at another backend.
+`VITE_API_URL` changes the API base the browser calls (default `/api/v1`, same origin).
+
+Sign in with the demo accounts of `qaryati_seed.sql` (local use only), or with the role buttons on the
+login page: `admin@qaryati.test` / `admin-demo-2026`, and likewise `editor`, `reviewer`, `contributor`.
+
+## How it talks to the API
+
+| File | Role |
+|---|---|
+| `src/api/client.ts` | `fetch` wrapper: base URL, JWT header, the API's error format as `ApiError`, paging helpers |
+| `src/api/types.ts` | The shapes the API returns (see `docs/api/` and `docs/api/openapi.yaml`) |
+| `src/api/mappers.ts` | API records ⇄ the UI types in `src/types` |
+| `src/features/auth/AuthProvider.tsx` | `POST /auth/login`, `GET /auth/me`, token kept only with "remember me"; a 401 signs out |
+| `src/app/DataProvider.tsx` | Loads the data each role may read; every change goes to the API first |
+
+- **One request per village page:** villages are loaded through `GET /villages/:id/profile` (ADR-0011).
+  After an edit the dashboard asks for it with `Cache-Control: no-cache`, so the 30-second cache never
+  shows an editor stale data.
+- **The UI keeps one nested `Village`; the API keeps separate records.** Saving the village form updates
+  the village row, then creates, updates or deletes only the events, landmarks, facilities, crops and
+  economic activities that changed, then the population series. Saving without changes sends one request
+  and changes nothing.
+- **No invented data (ADR-0008):** empty coordinates stay empty (the server refuses to publish without
+  them), a missing date shows as "—", and a summary is the start of the real description.
+- **Permissions:** `src/features/auth/permissions.ts` mirrors the backend policy (ADR-0004) so nobody sees
+  a button that always answers 403. The backend still enforces every rule.
+- **Reviews:** the review queue is the API's verification entries. Approve is "verify"; reject and
+  "request changes" are "reject" with the reason as notes.
+
+## Not backed by the API yet
+
+These stay as they were:
+
+- password reset, changing one's own password or profile name, and the newsletter form;
+- editing alternative village names and cultural practices: they are shown, and saving one shows an error;
+- cover and landmark images: only `http(s)` URLs are saved. A file picked in the form is not uploaded (it is
+  dropped without a message), and an image the server holds as a path is kept, never erased by an edit.

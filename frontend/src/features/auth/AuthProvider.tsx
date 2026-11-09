@@ -1,107 +1,136 @@
-import { createContext, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Role, User } from '@/types'
-import { demoAccounts, users } from '@/data/users'
+import { api, ApiError, setAccessToken, setUnauthorizedHandler } from '@/api/client'
+import { userFromApi } from '@/api/mappers'
+import type { ApiLoginResponse, ApiUser } from '@/api/types'
 import { storage } from '@/utils/storage'
-import { sleep, uid } from '@/utils/misc'
+import { DEMO_ACCOUNTS } from './demo-accounts'
 
 /*
- * Local demo authentication.
- * There is no server, token or real credential check — accounts live in
- * `src/data/users.ts` and in the browser for accounts "registered" here.
+ * Sign-in against the API (POST /auth/login, JWT). The access token is kept in memory, and in
+ * localStorage only when "remember me" is ticked. GET /auth/me checks a remembered token on start-up.
+ * A 401 on any signed-in request (expired token) signs the user out.
  */
 
-const SESSION_KEY = 'qaryati.session'
-const REGISTERED_KEY = 'qaryati.registered'
+const SESSION_KEY = 'qaryati.session.v2'
 
-interface RegisteredAccount {
-  email: string
-  password: string
+interface StoredSession {
+  token: string
   user: User
 }
 
-export type LoginResult = { ok: true; user: User } | { ok: false; error: 'invalid' }
+
+export type LoginResult = { ok: true; user: User } | { ok: false; error: 'invalid' | 'disabled' | 'network' | 'rate-limited' }
 
 export interface AuthValue {
   user: User | null
+  /** True while a remembered session is being checked on start-up. */
+  restoring: boolean
   login: (email: string, password: string, remember: boolean) => Promise<LoginResult>
-  loginAsRole: (role: Role) => User
-  register: (name: string, email: string, password: string) => Promise<{ ok: boolean; error?: 'exists' }>
+  loginAsRole: (role: Role) => Promise<LoginResult>
+  register: (name: string, email: string, password: string) => Promise<{ ok: boolean; error?: 'exists' | 'invalid' | 'network' }>
   logout: () => void
+  /** Name and organisation shown in this browser; the API has no endpoint for editing one's own profile. */
   updateUser: (patch: Partial<Pick<User, 'name' | 'email' | 'organization'>>) => void
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthValue | null>(null)
 
-const readRegistered = () => storage.getJSON<RegisteredAccount[]>(REGISTERED_KEY, [])
+function loginError(error: unknown): LoginResult {
+  if (error instanceof ApiError) {
+    if (error.status === 429) return { ok: false, error: 'rate-limited' }
+    if (error.status === 403) return { ok: false, error: 'disabled' }
+    if (error.status === 0) return { ok: false, error: 'network' }
+  }
+  return { ok: false, error: 'invalid' }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(() => storage.getJSON<User | null>(SESSION_KEY, null))
-  const [remember, setRemember] = useState(() => storage.get(SESSION_KEY) !== null)
+  // Read the remembered session once, and give the client its token before the first request.
+  const [stored] = useState(() => {
+    const session = storage.getJSON<StoredSession | null>(SESSION_KEY, null)
+    if (session) setAccessToken(session.token)
+    return session
+  })
+  const [user, setUser] = useState<User | null>(stored?.user ?? null)
+  const [restoring, setRestoring] = useState(Boolean(stored))
+  const [remember, setRemember] = useState(Boolean(stored))
 
-  const persist = useCallback((u: User | null, keep: boolean) => {
-    if (u && keep) storage.setJSON(SESSION_KEY, u)
-    else storage.remove(SESSION_KEY)
+  const logout = useCallback(() => {
+    setAccessToken(null)
+    storage.remove(SESSION_KEY)
+    setUser(null)
   }, [])
 
-  const login = useCallback<AuthValue['login']>(
-    async (email, password, keep) => {
-      await sleep(750) // simulated latency so loading states are visible
-      const normalized = email.trim().toLowerCase()
-      const demo = demoAccounts.find((a) => a.email === normalized && a.password === password)
-      const found = demo ? users.find((u) => u.id === demo.userId) : readRegistered().find((a) => a.email === normalized && a.password === password)?.user
-      if (!found) return { ok: false, error: 'invalid' }
-      setUser(found)
+  // Confirm a remembered token with the API.
+  useEffect(() => {
+    setUnauthorizedHandler(logout)
+    if (!stored) return
+    api<ApiUser>('/auth/me')
+      .then((me) => {
+        const fresh = { ...stored.user, ...userFromApi(me), organization: stored.user.organization }
+        setUser(fresh)
+        storage.setJSON(SESSION_KEY, { token: stored.token, user: fresh })
+      })
+      .catch((error) => {
+        // Keep the session when the server is only unreachable; drop it when the token is refused.
+        if (!(error instanceof ApiError) || error.status !== 0) logout()
+      })
+      .finally(() => setRestoring(false))
+    return () => setUnauthorizedHandler(null)
+    // Runs once on start-up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const login = useCallback<AuthValue['login']>(async (email, password, keep) => {
+    try {
+      const res = await api<ApiLoginResponse>('/auth/login', { method: 'POST', body: { email: email.trim().toLowerCase(), password } })
+      const u = userFromApi(res.user)
+      setAccessToken(res.accessToken)
+      setUser(u)
       setRemember(keep)
-      persist(found, keep)
-      return { ok: true, user: found }
-    },
-    [persist],
-  )
+      if (keep) storage.setJSON(SESSION_KEY, { token: res.accessToken, user: u })
+      else storage.remove(SESSION_KEY)
+      return { ok: true, user: u }
+    } catch (error) {
+      return loginError(error)
+    }
+  }, [])
 
   const loginAsRole = useCallback<AuthValue['loginAsRole']>(
-    (role) => {
-      const u = users.find((x) => x.role === role && x.active) ?? users[0]
-      setUser(u)
-      setRemember(true)
-      persist(u, true)
-      return u
-    },
-    [persist],
+    (role) => login(DEMO_ACCOUNTS[role].email, DEMO_ACCOUNTS[role].password, true),
+    [login],
   )
 
   const register = useCallback<AuthValue['register']>(async (name, email, password) => {
-    await sleep(900)
-    const normalized = email.trim().toLowerCase()
-    const existing = readRegistered()
-    if (existing.some((a) => a.email === normalized) || demoAccounts.some((a) => a.email === normalized)) {
-      return { ok: false, error: 'exists' }
+    try {
+      await api<ApiLoginResponse>('/auth/register', { method: 'POST', body: { fullName: name.trim(), email: email.trim().toLowerCase(), password } })
+      return { ok: true }
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) return { ok: false, error: 'exists' }
+      if (error instanceof ApiError && error.status === 0) return { ok: false, error: 'network' }
+      return { ok: false, error: 'invalid' }
     }
-    const now = new Date().toISOString()
-    // Public registration always creates a contributor; roles are assigned by admins.
-    const newUser: User = { id: uid('u'), name: name.trim(), email: normalized, role: 'contributor', active: true, createdAt: now, lastActiveAt: now }
-    storage.setJSON(REGISTERED_KEY, [...existing, { email: normalized, password, user: newUser }])
-    return { ok: true }
   }, [])
-
-  const logout = useCallback(() => {
-    setUser(null)
-    persist(null, false)
-  }, [persist])
 
   const updateUser = useCallback<AuthValue['updateUser']>(
     (patch) => {
       setUser((u) => {
         if (!u) return u
         const next = { ...u, ...patch }
-        persist(next, remember)
+        const session = storage.getJSON<StoredSession | null>(SESSION_KEY, null)
+        if (remember && session) storage.setJSON(SESSION_KEY, { ...session, user: next })
         return next
       })
     },
-    [persist, remember],
+    [remember],
   )
 
-  const value = useMemo(() => ({ user, login, loginAsRole, register, logout, updateUser }), [user, login, loginAsRole, register, logout, updateUser])
+  const value = useMemo(
+    () => ({ user, restoring, login, loginAsRole, register, logout, updateUser }),
+    [user, restoring, login, loginAsRole, register, logout, updateUser],
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

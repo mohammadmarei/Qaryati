@@ -158,7 +158,7 @@ export function VillageDetailsPage() {
         <article className="min-w-0 space-y-12">
           <ArticleSection id="overview" eyebrow={t('Overview', 'نظرة عامة')} title={t(`${village.name.en} at a glance`, `${village.name.ar} في سطور`)}>
             <p className="text-lg leading-loose font-semibold text-forest">{pick(village.summary)}</p>
-            {pick(village.description) && <p className="mt-3 text-[16px] leading-loose text-[#475569]">{pick(village.description)}</p>}
+            {pick(village.description) && pick(village.description) !== pick(village.summary) && <p className="mt-3 text-[16px] leading-loose text-[#475569]">{pick(village.description)}</p>}
             <div className="mt-7 grid grid-cols-2 gap-3 md:grid-cols-4">
               {facts.map((f) => (
                 <div key={f.k} className="rounded-xl border border-stone-line bg-white p-4">
@@ -173,8 +173,8 @@ export function VillageDetailsPage() {
               <div className="mt-6">
                 <h3 className="mb-2.5 text-sm font-bold text-forest">{t('Nearby villages & cities', 'قرى ومدن مجاورة')}</h3>
                 <ul className="flex flex-wrap gap-2">
-                  {village.nearby.map((n) => (
-                    <li key={n.name.en}>
+                  {village.nearby.map((n, i) => (
+                    <li key={`${n.villageId ?? n.name.en}-${i}`}>
                       {n.villageId ? (
                         <Link to={`/villages/${n.villageId}`} className="inline-block rounded-full border border-olive-200 bg-accent-50 px-3 py-1 text-xs font-bold text-forest hover:border-accent">
                           {pick(n.name)} · {formatNumber(n.distanceKm)} {t('km', 'كم')}
@@ -210,8 +210,8 @@ export function VillageDetailsPage() {
             )}
             {village.historicalNames.length > 0 && (
               <ul className="mt-5 flex flex-wrap gap-2">
-                {village.historicalNames.map((h) => (
-                  <li key={h.name.en} className="rounded-lg border border-stone-line bg-white px-3 py-2 text-sm">
+                {village.historicalNames.map((h, i) => (
+                  <li key={`${h.name.en}-${i}`} className="rounded-lg border border-stone-line bg-white px-3 py-2 text-sm">
                     <b className="text-forest">{pick(h.name)}</b>
                     {h.period && (
                       <span className="text-xs text-muted">

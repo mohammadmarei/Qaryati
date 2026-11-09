@@ -45,7 +45,7 @@ export function AuthLayout() {
             <Outlet />
           </Suspense>
         </main>
-        <p className="text-center text-xs text-muted">{t('Authentication here is simulated locally for demonstration.', 'تتم المصادقة هنا محليًا لأغراض العرض فقط.')}</p>
+        <p className="text-center text-xs text-muted">{t('Signing in uses the Qaryati API. The demo accounts exist only in the local demo data.', 'يتم تسجيل الدخول عبر واجهة قريتي. الحسابات التجريبية موجودة في البيانات التجريبية المحلية فقط.')}</p>
       </div>
     </div>
   )
