@@ -23,9 +23,11 @@ describe('VillageProfileService', () => {
   let villages: { findOne: jest.Mock };
   let sections: Record<'population' | 'events' | 'landmarks' | 'facilities' | 'activities' | 'products', { listForVillage: jest.Mock }>;
   let service: VillageProfileService;
+  let verification: { summaryFor: jest.Mock };
 
   beforeEach(() => {
     villages = { findOne: jest.fn(async () => village) };
+    verification = { summaryFor: jest.fn(async () => ({ status: 'verified', verifiedAt: '2026-10-01T00:00:00.000Z' })) };
     const section = (total = 0) => ({ listForVillage: jest.fn(async () => emptyPage(total)) });
     sections = {
       population: section(8),
@@ -43,6 +45,7 @@ describe('VillageProfileService', () => {
       sections.facilities as never,
       sections.activities as never,
       sections.products as never,
+      verification as never,
     );
   });
 
@@ -55,6 +58,22 @@ describe('VillageProfileService', () => {
       expect(s.listForVillage).toHaveBeenCalledWith(3, { page: 1, limit: PROFILE_SECTION_LIMIT });
     }
     expect(profile.missing).toEqual(['landArea', 'history']);
+  });
+
+  it('includes the review state of the village itself', async () => {
+    const { profile } = await service.get(3);
+    expect(verification.summaryFor).toHaveBeenCalledWith('village', 3);
+    expect(profile.verification).toEqual({ status: 'verified', verifiedAt: '2026-10-01T00:00:00.000Z' });
+  });
+
+  it('refresh skips the cached copy and caches the new one', async () => {
+    await service.get(3);
+    const refreshed = await service.get(3, { refresh: true });
+    expect(refreshed.cached).toBe(false);
+    expect(villages.findOne).toHaveBeenCalledTimes(2);
+    const after = await service.get(3);
+    expect(after.cached).toBe(true);
+    expect(villages.findOne).toHaveBeenCalledTimes(2);
   });
 
   it('answers the second request for the same village from the cache', async () => {

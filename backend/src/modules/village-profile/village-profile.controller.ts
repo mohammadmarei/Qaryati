@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe, Res } from '@nestjs/common';
+import { Controller, Get, Headers, Param, ParseIntPipe, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { PROFILE_CACHE_TTL_MS, VillageProfileService, type VillageProfile } from './village-profile.service';
 
@@ -10,9 +10,12 @@ export class VillageProfileController {
   @Get(':id/profile')
   async get(
     @Param('id', ParseIntPipe) id: number,
+    @Headers('cache-control') cacheControl: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<VillageProfile> {
-    const { profile, cached } = await this.profiles.get(id);
+    // `Cache-Control: no-cache` from the client (the dashboard after an edit) skips the cached copy.
+    const refresh = /\bno-cache\b/i.test(cacheControl ?? '');
+    const { profile, cached } = await this.profiles.get(id, { refresh });
     // Set only on success, so a 404 is never kept by browsers or proxies. They may reuse a profile for as
     // long as the server cache does.
     res.setHeader('Cache-Control', `public, max-age=${PROFILE_CACHE_TTL_MS / 1000}`);

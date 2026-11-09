@@ -7,6 +7,7 @@ import {
 } from '../economy-facilities';
 import { HistoricalEventsService, LandmarksService } from '../history-heritage';
 import { PopulationService } from '../population';
+import { VerificationService } from '../sources-provenance';
 import { VillageService } from '../village/village.service';
 
 /** How long a composed profile is served from memory. Edits show on the profile within this time. */
@@ -24,6 +25,8 @@ type ListOf<S extends { listForVillage: (...args: never[]) => unknown }> = Unwra
 
 export interface VillageProfile {
   village: VillageDetails;
+  /** Review state of the village record itself (`null` when it has no review entry). */
+  verification: Unwrap<ReturnType<VerificationService['summaryFor']>>;
   population: ListOf<PopulationService>;
   historicalEvents: ListOf<HistoricalEventsService>;
   landmarks: ListOf<LandmarksService>;
@@ -59,10 +62,21 @@ export class VillageProfileService {
     private readonly facilities: FacilitiesService,
     private readonly activities: EconomicActivitiesService,
     private readonly products: VillageProductsService,
+    private readonly verification: VerificationService,
   ) {}
 
-  async get(villageId: number): Promise<{ profile: VillageProfile; cached: boolean }> {
-    const { value, hit } = await this.cache.getOrLoad(String(villageId), () => this.load(villageId));
+  /**
+   * `refresh: true` skips the cached copy, loads the profile again and caches the new one. The dashboard asks
+   * for it (with `Cache-Control: no-cache`) right after an edit, so the editor sees the change at once.
+   */
+  async get(villageId: number, options: { refresh?: boolean } = {}): Promise<{ profile: VillageProfile; cached: boolean }> {
+    const key = String(villageId);
+    if (options.refresh) {
+      const profile = await this.load(villageId);
+      this.cache.set(key, profile);
+      return { profile, cached: false };
+    }
+    const { value, hit } = await this.cache.getOrLoad(key, () => this.load(villageId));
     return { profile: value, cached: hit };
   }
 
@@ -71,8 +85,9 @@ export class VillageProfileService {
     const village = await this.villages.findOne(villageId);
     const page = (): PageRequest => ({ page: 1, limit: PROFILE_SECTION_LIMIT });
 
-    const [population, historicalEvents, landmarks, facilities, economicActivities, agriculturalProducts] =
+    const [verification, population, historicalEvents, landmarks, facilities, economicActivities, agriculturalProducts] =
       await Promise.all([
+        this.verification.summaryFor('village', villageId),
         this.population.listForVillage(villageId, page() as Parameters<PopulationService['listForVillage']>[1]),
         this.events.listForVillage(villageId, page() as Parameters<HistoricalEventsService['listForVillage']>[1]),
         this.landmarks.listForVillage(villageId, page() as Parameters<LandmarksService['listForVillage']>[1]),
@@ -83,6 +98,7 @@ export class VillageProfileService {
 
     return {
       village,
+      verification,
       population,
       historicalEvents,
       landmarks,
