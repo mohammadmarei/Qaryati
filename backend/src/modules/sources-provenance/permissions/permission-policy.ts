@@ -26,6 +26,7 @@ export const CONTENT_RESOURCES = [
   'population-record',
   'historical-event',
   'landmark',
+  'cultural-practice',
   'agricultural-product',
   'economic-activity',
   'facility',

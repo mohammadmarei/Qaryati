@@ -86,4 +86,9 @@ What the data looks like in practice:
 - **Follow-up:**
   - The village profile (`village-profile`, owned with `feature/performance`) reads events and
     landmarks through `HistoricalEventsService` and `LandmarksService`.
+  - **Done (November 2026):** cultural characteristics (crafts, foods, agricultural practices, customs)
+    were added to this module as `cultural_practices`, through a migration since the team schema had no
+    table for them. They follow the landmark rules: one record per village, category and name (409),
+    optional source, review and audit in the same transaction; the category is a fixed list that the
+    database also checks.
   - The frontend renders the timeline and the landmark cards from these endpoints.

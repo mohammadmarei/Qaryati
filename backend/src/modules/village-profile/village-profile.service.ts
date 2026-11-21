@@ -5,7 +5,8 @@ import {
   FacilitiesService,
   VillageProductsService,
 } from '../economy-facilities';
-import { HistoricalEventsService, LandmarksService } from '../history-heritage';
+import { CulturalPracticesService, HistoricalEventsService, LandmarksService } from '../history-heritage';
+import { VillageRelationsService } from '../geography';
 import { PopulationService } from '../population';
 import { VerificationService } from '../sources-provenance';
 import { VillageService } from '../village/village.service';
@@ -30,6 +31,9 @@ export interface VillageProfile {
   population: ListOf<PopulationService>;
   historicalEvents: ListOf<HistoricalEventsService>;
   landmarks: ListOf<LandmarksService>;
+  culturalPractices: ListOf<CulturalPracticesService>;
+  /** Nearby villages with distances (geography module); a pair may appear twice when sources disagree. */
+  relations: ListOf<VillageRelationsService>;
   facilities: ListOf<FacilitiesService>;
   economicActivities: ListOf<EconomicActivitiesService>;
   agriculturalProducts: ListOf<VillageProductsService>;
@@ -63,6 +67,8 @@ export class VillageProfileService {
     private readonly activities: EconomicActivitiesService,
     private readonly products: VillageProductsService,
     private readonly verification: VerificationService,
+    private readonly culture: CulturalPracticesService,
+    private readonly relations: VillageRelationsService,
   ) {}
 
   /**
@@ -85,7 +91,7 @@ export class VillageProfileService {
     const village = await this.villages.findOne(villageId);
     const page = (): PageRequest => ({ page: 1, limit: PROFILE_SECTION_LIMIT });
 
-    const [verification, population, historicalEvents, landmarks, facilities, economicActivities, agriculturalProducts] =
+    const [verification, population, historicalEvents, landmarks, facilities, economicActivities, agriculturalProducts, culturalPractices, relations] =
       await Promise.all([
         this.verification.summaryFor('village', villageId),
         this.population.listForVillage(villageId, page() as Parameters<PopulationService['listForVillage']>[1]),
@@ -94,6 +100,8 @@ export class VillageProfileService {
         this.facilities.listForVillage(villageId, page() as Parameters<FacilitiesService['listForVillage']>[1]),
         this.activities.listForVillage(villageId, page() as Parameters<EconomicActivitiesService['listForVillage']>[1]),
         this.products.listForVillage(villageId, page() as Parameters<VillageProductsService['listForVillage']>[1]),
+        this.culture.listForVillage(villageId, page() as Parameters<CulturalPracticesService['listForVillage']>[1]),
+        this.relations.listForVillage(villageId, page() as Parameters<VillageRelationsService['listForVillage']>[1]),
       ]);
 
     return {
@@ -102,6 +110,8 @@ export class VillageProfileService {
       population,
       historicalEvents,
       landmarks,
+      culturalPractices,
+      relations,
       facilities,
       economicActivities,
       agriculturalProducts,

@@ -2,6 +2,7 @@ import type {
   AuditAction,
   AuditLog,
   Bilingual,
+  CulturalCategory,
   FacilityKind,
   HeritageKind,
   HeritageSection,
@@ -84,6 +85,16 @@ export const facilityKindLabels: Record<FacilityKind, Bilingual> = {
   mosque: b('Mosque', 'مسجد'),
   church: b('Church', 'كنيسة'),
   council: b('Local council', 'مجلس محلي'),
+  other: b('Other', 'أخرى'),
+}
+
+export const culturalCategoryLabels: Record<CulturalCategory, Bilingual> = {
+  craft: b('Traditional craft', 'حرفة تقليدية'),
+  food: b('Traditional food', 'طعام تقليدي'),
+  'agricultural-practice': b('Agricultural practice', 'ممارسة زراعية'),
+  custom: b('Custom or tradition', 'عادة أو تقليد'),
+  'music-dance': b('Music and dance', 'موسيقى ورقص'),
+  dress: b('Traditional dress', 'لباس تقليدي'),
   other: b('Other', 'أخرى'),
 }
 

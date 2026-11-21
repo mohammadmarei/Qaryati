@@ -93,12 +93,10 @@ interface LoadedVillage {
   relations: ApiRelation[]
 }
 
+/** One request per village: the profile carries every section, nearby villages included (ADR-0011). */
 async function loadVillage(id: number, fresh = false): Promise<LoadedVillage> {
-  const [profile, relations] = await Promise.all([
-    api<ApiVillageProfile>(`/villages/${id}/profile`, { fresh }),
-    api<{ data: ApiRelation[] }>(`/villages/${id}/relations`, { query: { limit: 100 }, fresh }).then((r) => r.data),
-  ])
-  return { profile, relations }
+  const profile = await api<ApiVillageProfile>(`/villages/${id}/profile`, { fresh })
+  return { profile, relations: profile.relations.data }
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -134,6 +132,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
           },
           landmark: () => {
             const r = profile.landmarks.data.find((x) => x.id === entityId)
+            return r && name(r.nameAr, r.nameEng)
+          },
+          'cultural-practice': () => {
+            const r = profile.culturalPractices.data.find((x) => x.id === entityId)
             return r && name(r.nameAr, r.nameEng)
           },
           facility: () => {
@@ -417,6 +419,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         for (const a of profile.economicActivities.data) await del(`/economic-activities/${a.id}`)
         for (const p of profile.agriculturalProducts.data) await del(`/villages/${id}/agricultural-products/${p.productId}`)
         for (const r of relations) await del(`/village-relations/${r.id}`)
+        for (const c of profile.culturalPractices.data) await del(`/cultural-practices/${c.id}`)
       }
       await api(`/villages/${id}`, { method: 'DELETE' })
       villageData.current.delete(id)
@@ -518,8 +521,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
           else await api(`/village-names/${serverId(h.id)}`, { method: 'PATCH', body })
           break
         }
-        case 'culture':
-          throw unsupported('Cultural practices')
+        case 'culture': {
+          const body = { category: h.category || 'custom', nameAr: h.title.ar.trim() || h.title.en.trim(), nameEng: h.title.en.trim() || null, descriptionAr: h.body.ar.trim() || null, descriptionEng: h.body.en.trim() || null }
+          if (isNew) await api(`/villages/${vid}/cultural-practices`, { method: 'POST', body: Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null)) })
+          else await api(`/cultural-practices/${serverId(h.id)}`, { method: 'PATCH', body })
+          break
+        }
       }
       await refreshVillage(vid)
     },
@@ -536,6 +543,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       else if (prefix === 'fa') await api(`/facilities/${serverId(id)}`, { method: 'DELETE' })
       else if (prefix === 'ap') await api(`/villages/${entry.villageId}/agricultural-products/${id.split('-')[2]}`, { method: 'DELETE' })
       else if (prefix === 'vn') await api(`/village-names/${serverId(id)}`, { method: 'DELETE' })
+      else if (prefix === 'cp') await api(`/cultural-practices/${serverId(id)}`, { method: 'DELETE' })
       else throw unsupported('This entry')
       await refreshVillage(entry.villageId)
     },

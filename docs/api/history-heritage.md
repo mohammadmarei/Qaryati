@@ -25,6 +25,11 @@ written to the audit log.
 | GET | `/landmarks/:id` | 200 |
 | PATCH | `/landmarks/:id` | 200 |
 | DELETE | `/landmarks/:id` | 204 |
+| GET | `/villages/:villageId/cultural-practices` | 200 |
+| POST | `/villages/:villageId/cultural-practices` | 201 |
+| GET | `/cultural-practices/:id` | 200 |
+| PATCH | `/cultural-practices/:id` | 200 |
+| DELETE | `/cultural-practices/:id` | 204 |
 
 ---
 
@@ -150,6 +155,45 @@ Send only the fields that change. `null` clears any field except `nameAr`. The l
 
 ---
 
+## Cultural practices
+
+Cultural characteristics of a village (course spec, section 4): traditional crafts, foods, agricultural
+practices, customs. Stored in `cultural_practices` (migration `CreateCulturalPractices`).
+
+| `category` | Examples |
+|---|---|
+| `craft` | Embroidery, pottery, basket weaving |
+| `food` | Musakhan, maftoul |
+| `agricultural-practice` | Terrace farming, shared spring irrigation |
+| `custom` | Wedding customs, the olive harvest gathering |
+| `music-dance` | Dabke, traditional songs |
+| `dress` | The village thobe |
+| `other` | Anything else documented |
+
+### `GET /villages/:villageId/cultural-practices`
+
+`?category=food&q=…&sort=nameAr`. Without `sort`, by category then Arabic name. The village profile
+(`GET /villages/:id/profile`) includes them as `culturalPractices`.
+
+### `POST /villages/:villageId/cultural-practices`
+
+| Field | Rule |
+|---|---|
+| `category` | Required, one of the list above; the database checks it too (`chk_cp_category`) |
+| `nameAr` | Required, up to 255 characters; spaces are collapsed |
+| `nameEng` | Optional, up to 255 characters |
+| `descriptionAr`, `descriptionEng` | Optional, up to 10,000 characters |
+| `sourceId` | Optional (descriptive text, ADR-0008 decision 8), must be an existing source |
+
+`PATCH /cultural-practices/:id` takes the same fields; `null` clears any field except `category` and
+`nameAr`. The record goes back to `pending`.
+
+- The same village, category and Arabic name twice is `409 CULTURAL_PRACTICE_DUPLICATE`.
+- A village that still has cultural practices cannot be deleted (`409 VILLAGE_HAS_CONTENT`), and a source a
+  practice cites counts as used.
+
+---
+
 ## Errors
 
 | Status | `error` | When |
@@ -157,6 +201,7 @@ Send only the fields that change. `null` clears any field except `nameAr`. The l
 | 400 | `VALIDATION_FAILED` | Invalid body or query: bad date, date in the future, `fromYear` after `toYear`, bad `type` or `imageUrl`, unknown `sourceId`, unknown sort field |
 | 401 | `UNAUTHORIZED` | Writing without a signed-in user |
 | 403 | `FORBIDDEN` | The user's role may not do this |
-| 404 | `NOT_FOUND` | Unknown village, event or landmark |
+| 404 | `NOT_FOUND` | Unknown village, event, landmark or cultural practice |
 | 409 | `HISTORICAL_EVENT_DUPLICATE` | Same village, title, date and source already stored |
 | 409 | `LANDMARK_DUPLICATE` | Same village, Arabic name and type already stored |
+| 409 | `CULTURAL_PRACTICE_DUPLICATE` | Same village, category and Arabic name already stored |

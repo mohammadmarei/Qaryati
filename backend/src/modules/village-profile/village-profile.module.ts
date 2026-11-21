@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { EconomyFacilitiesModule } from '../economy-facilities';
+import { GeographyModule } from '../geography';
 import { HistoryHeritageModule } from '../history-heritage';
 import { PopulationModule } from '../population';
 import { SourcesProvenanceModule } from '../sources-provenance';
@@ -12,7 +13,7 @@ import { VillageProfileService } from './village-profile.service';
  * section 3). It only calls their public services and owns no table.
  */
 @Module({
-  imports: [VillageApiModule, PopulationModule, HistoryHeritageModule, EconomyFacilitiesModule, SourcesProvenanceModule],
+  imports: [VillageApiModule, PopulationModule, HistoryHeritageModule, EconomyFacilitiesModule, SourcesProvenanceModule, GeographyModule],
   controllers: [VillageProfileController],
   providers: [VillageProfileService],
 })
