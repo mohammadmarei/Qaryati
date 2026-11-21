@@ -7,13 +7,16 @@ import { VillageController } from './village.controller';
 import { VillageRepository } from './village.repository';
 import { VillageService } from './village.service';
 import { VillageSearchIndex } from './search/village-search-index';
+import { VillageNamesController } from './names/village-names.controller';
+import { VillageNamesRepository } from './names/village-names.repository';
+import { VillageNamesService } from './names/village-names.service';
 import { AuditLogModule } from '../audit-log';
 import { SourcesProvenanceModule } from '../sources-provenance';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Village, VillageName, Governorate]), SourcesProvenanceModule, AuditLogModule],
-  controllers: [VillageController],
-  providers: [VillageRepository, VillageService, VillageSearchIndex],
+  controllers: [VillageController, VillageNamesController],
+  providers: [VillageRepository, VillageService, VillageSearchIndex, VillageNamesRepository, VillageNamesService],
   exports: [VillageService, VillageRepository, VillageSearchIndex],
 })
 export class VillageApiModule {}

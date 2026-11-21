@@ -15,6 +15,10 @@ Reading is public. Writing needs a signed-in role ([ADR-0004](../adr/0004-permis
 | POST | `/villages` | 201 |
 | PATCH | `/villages/:id` | 200 |
 | DELETE | `/villages/:id` | 204 |
+| POST | `/villages/:id/names` | 201 |
+| GET | `/village-names/:id` | 200 |
+| PATCH | `/village-names/:id` | 200 |
+| DELETE | `/village-names/:id` | 204 |
 
 ## `GET /villages`
 
@@ -108,6 +112,39 @@ Rules (ADR-0008):
 - **Search:** changing `currentName` or `englishName` refreshes the village's search text.
 - **Delete:** `409` `VILLAGE_HAS_CONTENT` while population, events, landmarks, facilities, activities, crops or relations exist; remove those first. Alternative names go with the village.
 
+## Names of a village
+
+A village has a structured list of names (course spec, section 1). `GET /villages/:id/names` lists them, the
+preferred one first.
+
+| `nameType` | Meaning |
+|---|---|
+| `current` | The name in use today. The **preferred** name, shown as the village name, is a current one |
+| `alternative` | Another spelling of the current name (Battir / Bittir) |
+| `transliteration` | The name in another script, e.g. Latin letters |
+| `former` | A name used before the current one |
+| `historical` | A name found in historical sources (registers, travellers, old maps) |
+
+Body (`POST /villages/:id/names`): `arName` (required), `engName`, `nameType` (required), `isPreferred`,
+`meaning` (documented meaning or origin), `sourceId`. `PATCH /village-names/:id` takes the same fields;
+send only what changes, `null` clears `engName`, `meaning` or `sourceId`.
+
+| Who | Contributors, editors and admins add; editors and admins edit; admins delete |
+|---|---|
+
+Rules:
+
+- **One preferred name per village**, and it is a `current` one. Making a name preferred takes the flag from
+  the previous one in the same transaction; the database enforces it as well (functional unique index
+  `uq_vn_one_preferred`, migration `OnePreferredNamePerVillage`).
+- **The preferred name cannot be deleted or un-preferred** (`409 NAME_IS_PREFERRED`): make another name
+  preferred first.
+- **Former and historical names cite a source** (`400` on `sourceId` otherwise), as ADR-0008 asks of claims
+  about the past.
+- **Duplicates:** the same Arabic name of the same type for the village is `409 VILLAGE_NAME_DUPLICATE`.
+- **Review, audit, search:** a new or changed name enters the review queue and the audit log in the same
+  transaction, and the village search text is rebuilt, so search finds the new name at once.
+
 ## Errors
 
 | Status | `error` | When |
@@ -115,4 +152,5 @@ Rules (ADR-0008):
 | 400 | `VALIDATION_FAILED` / `BAD_REQUEST` | Invalid query, unknown `sortBy`, search without a 2-letter word, non-numeric id |
 | 404 | `NOT_FOUND` | Unknown village |
 | 409 | `VILLAGE_DUPLICATE` / `VILLAGE_HAS_CONTENT` | Same name in the governorate; delete with content left |
+| 409 | `VILLAGE_NAME_DUPLICATE` / `NAME_IS_PREFERRED` | Same name and type twice; deleting or un-preferring the preferred name |
 | 422 | `VILLAGE_INCOMPLETE` | Publishing without name, governorate or coordinates |

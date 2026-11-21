@@ -58,6 +58,8 @@ login page: `admin@qaryati.test` / `admin-demo-2026`, and likewise `editor`, `re
 These stay as they were:
 
 - password reset, changing one's own password or profile name, and the newsletter form;
-- editing alternative village names and cultural practices: they are shown, and saving one shows an error;
+- editing cultural practices: they are shown, and saving one shows an error;
+- names added on the History & heritage page are saved as alternative spellings (the page has no type or
+  source field); former and historical names, which need a source, are added through the API.
 - cover and landmark images: only `http(s)` URLs are saved. A file picked in the form is not uploaded (it is
   dropped without a message), and an image the server holds as a path is kept, never erased by an edit.

@@ -510,8 +510,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           await api(`/villages/${vid}/agricultural-products`, { method: 'POST', body: { productId } })
           break
         }
-        case 'names':
-          throw unsupported('Alternative names')
+        case 'names': {
+          // The page has no type or source field: a name added here is an alternative spelling, which needs
+          // no source. Former and historical names (which do) are added through the API with their source.
+          const body = { arName: h.title.ar.trim() || h.title.en.trim(), engName: h.title.en.trim() || null, meaning: h.body.ar.trim() || h.body.en.trim() || null }
+          if (isNew) await api(`/villages/${vid}/names`, { method: 'POST', body: { ...body, engName: body.engName ?? undefined, meaning: body.meaning ?? undefined, nameType: 'alternative' } })
+          else await api(`/village-names/${serverId(h.id)}`, { method: 'PATCH', body })
+          break
+        }
         case 'culture':
           throw unsupported('Cultural practices')
       }
@@ -529,6 +535,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       else if (prefix === 'lm') await api(`/landmarks/${serverId(id)}`, { method: 'DELETE' })
       else if (prefix === 'fa') await api(`/facilities/${serverId(id)}`, { method: 'DELETE' })
       else if (prefix === 'ap') await api(`/villages/${entry.villageId}/agricultural-products/${id.split('-')[2]}`, { method: 'DELETE' })
+      else if (prefix === 'vn') await api(`/village-names/${serverId(id)}`, { method: 'DELETE' })
       else throw unsupported('This entry')
       await refreshVillage(entry.villageId)
     },
