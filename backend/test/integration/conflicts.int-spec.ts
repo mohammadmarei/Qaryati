@@ -25,9 +25,9 @@ describe('Conflicting data (MySQL)', () => {
   });
 
   it('population: same village, year and kind with different values are both kept and flagged', async () => {
-    const a = await post('/villages/2/population-records', { referenceYear: 1922, population: 640, sourceId: 1, typeOfFigure: 'census' });
-    const b = await post('/villages/2/population-records', { referenceYear: 1922, population: 710, sourceId: 2, typeOfFigure: 'census' });
-    const other = await post('/villages/2/population-records', { referenceYear: 1922, population: 900, sourceId: 3, typeOfFigure: 'estimate' });
+    const a = await post('/villages/2/population-records', { referenceYear: 1912, population: 640, sourceId: 1, typeOfFigure: 'census' });
+    const b = await post('/villages/2/population-records', { referenceYear: 1912, population: 710, sourceId: 2, typeOfFigure: 'census' });
+    const other = await post('/villages/2/population-records', { referenceYear: 1912, population: 900, sourceId: 3, typeOfFigure: 'estimate' });
     created.push(`/population-records/${a.id}`, `/population-records/${b.id}`, `/population-records/${other.id}`);
 
     const list = await api.http().get('/api/v1/villages/2/population-records?limit=100').expect(200);
@@ -86,7 +86,7 @@ describe('Conflicting data (MySQL)', () => {
     const res = await api.http().get('/api/v1/data-quality/conflicts?limit=100').set('Authorization', auth).expect(200);
     const population = res.body.data.find(
       (c: { type: string; village: { id: number }; key: { referenceYear?: number } }) =>
-        c.type === 'population-record' && c.village.id === 2 && c.key.referenceYear === 1922,
+        c.type === 'population-record' && c.village.id === 2 && c.key.referenceYear === 1912,
     );
     expect(population).toBeDefined();
     expect(population.values.map((v: { value: number }) => v.value).sort()).toEqual([640, 710]);

@@ -106,11 +106,18 @@ cp .env.example .env
 docker compose up --build -d
 ```
 
-On the first start, MySQL loads the team schema (`qaryati schema.sql`) and the demo data
-(`qaryati_seed.sql`: 8 villages with names, population, history, economy, sources and nearby villages); the
-backend then runs its migrations. Every seeded record is in the review queue as `pending`.
+On the first start, MySQL loads the team schema (`qaryati schema.sql`) and the seed data
+(`qaryati_seed.sql`); the backend then runs its migrations. Every seeded record is in the review queue as
+`pending`.
 
-The demo data includes one account per role, **for local use only**:
+The seed holds 14 real villages in 7 governorates (Sinjil, Deir Istiya, Battir, Artas, Beita, Aqraba, Jifna,
+Biddya, Deir Sharaf, Sebastia, Aboud, Wadi Fukin, Birzeit, Al Jib) with their names, census figures from
+1922 to 2017, history, landmarks, cultural practices, economy and nearby villages. Every record cites its
+source: the English Wikipedia article of the village (revision noted), which cites the original censuses,
+the Ottoman tax register of 1596 and the Survey of Western Palestine; UNESCO; and ARIJ. Photos are
+Wikimedia Commons images, linked with their author and licence in `alt_image`.
+
+The seed also has one account per role, **for local use and tests only**:
 
 | Email | Password | Role |
 |---|---|---|
@@ -147,7 +154,7 @@ docker compose down -v                                                # stop and
 - **`ports are not available ... 3306`** — a MySQL server is already running on your machine (for example
   XAMPP). Stop it, or set `MYSQL_PORT=3307` (or any free port) in `.env`. Only the host port changes; the
   backend still reaches the database inside Docker on 3306.
-- **The schema or demo data did not load** — they load only when the database volume is created. Run
+- **The schema or seed data did not load** — they load only when the database volume is created. Run
   `docker compose down -v` and start again (this deletes the database data).
 - **`docker: command not found`** right after installing Docker Desktop — open a new terminal so it picks
   up the updated `PATH`.
@@ -283,7 +290,7 @@ full ERD, the relations and delete rules, and the constraints still worth adding
 
 ![Tables grouped by module](docs/database/diagrams/02-erd-overview.png)
 
-- The base schema comes from `qaryati schema.sql`, demo data from `qaryati_seed.sql`; every later change
+- The base schema comes from `qaryati schema.sql`, seed data from `qaryati_seed.sql`; every later change
   is a TypeORM migration in `backend/src/core/database/migrations`.
 - Most data access uses TypeORM repositories; raw SQL (with bound parameters) is used where it is clearer
   or faster: village search, conflict detection, source usage, data-quality reports.
@@ -304,9 +311,9 @@ The HTTP tests (`test:e2e`) start the real application with in-memory repositori
 they need no database.
 
 The integration tests (`test/integration`) run the complete application, as `main.ts` builds it, against a
-real MySQL loaded with the team schema and demo data: migrations, raw SQL (FULLTEXT search with
+real MySQL loaded with the team schema and seed data: migrations, raw SQL (FULLTEXT search with
 `COUNT(*) OVER ()`, the conflict queries), transactions that write the review entry and the audit row with
-each change, JWT sign-in with the demo accounts, and the delete rules. They use their own database, so
+each change, JWT sign-in with the seeded accounts, and the delete rules. They use their own database, so
 your dev data is never touched:
 
 ```bash
@@ -389,7 +396,7 @@ Everything is under [`docs/`](docs/README.md):
 │   └── performance/             performance report
 ├── perf/                        k6 scripts, large seed, results
 ├── qaryati schema.sql           base schema (loaded on first start)
-├── qaryati_seed.sql             demo data (loaded on first start)
+├── qaryati_seed.sql             seed data: 14 sourced villages (loaded on first start)
 ├── qaryati_commands.sql         handy queries for checking the data
 ├── docker-compose.yml           MySQL + backend + optional frontend
 └── docker-compose.dev.yml       hot-reload override for development

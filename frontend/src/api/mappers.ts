@@ -239,6 +239,7 @@ export function villageFromProfile(profile: ApiVillageProfile, relations: ApiRel
     })),
     sourceIds: [...sourceIds],
     coverImage: displayableImage(v.image),
+    coverCaption: v.alt_image ?? undefined,
     art: { scene: SCENES[hash % SCENES.length], palette: (hash >>> 8) % 6 },
     featured: ['1', 'yes', 'true'].includes(String(v.feature_to_homepage ?? '').toLowerCase()),
     status: toRecordStatus(v.record_status),
