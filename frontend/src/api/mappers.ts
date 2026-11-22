@@ -175,11 +175,12 @@ export function villageFromProfile(profile: ApiVillageProfile, relations: ApiRel
   return {
     id,
     name: bi(v.current_name, v.english_name),
+    // Spellings and transliterations of today's name, then the names the village had before.
     altSpellings: names
-      .filter((n) => n.name_type !== 'current' && n.name_type !== 'historical' && n.eng_name)
+      .filter((n) => (n.name_type === 'alternative' || n.name_type === 'transliteration') && n.eng_name)
       .map((n) => n.eng_name as string),
     historicalNames: names
-      .filter((n) => n.name_type === 'historical')
+      .filter((n) => n.name_type === 'historical' || n.name_type === 'former')
       .map((n) => ({ name: bi(n.ar_name, n.eng_name), period: '' })),
     governorateId: (v.governorate_id !== null && gov.slugById.get(v.governorate_id)) || '',
     adminArea: bi(v.administrative_area, v.administrative_area),

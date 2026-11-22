@@ -617,7 +617,7 @@ paths:
     get:
       tags:
       - Villages
-      summary: Alternative names of a village
+      summary: Names of a village (current, alternative, transliteration, former, historical)
       operationId: get_villages_id_names
       parameters:
       - name: id
@@ -640,6 +640,132 @@ paths:
                   $ref: '#/components/schemas/VillageName'
         '404':
           $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - Villages
+      summary: Add a name to a village
+      operationId: post_villages_id_names
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      description: '**Auth:** contributor, editor or admin. Types: current, alternative, transliteration, former, historical. Former and historical names need a source; only a current name can be preferred, and making one preferred takes the flag from the previous one. The name enters the review queue and the audit log, and the village search text is refreshed.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVillageNameRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageName'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /village-names/{id}:
+    get:
+      tags:
+      - Villages
+      summary: One village name
+      operationId: get_village_names_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageName'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - Villages
+      summary: Edit a village name
+      operationId: patch_village_names_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      description: '**Auth:** editor or admin. Send only what changes; null clears engName, meaning or sourceId. The preferred name stays preferred until another name is made preferred (409 NAME_IS_PREFERRED).'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVillageNameRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageName'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+    delete:
+      tags:
+      - Villages
+      summary: Delete a village name
+      operationId: delete_village_names_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      description: '**Auth:** admin. The preferred name cannot be deleted (409 NAME_IS_PREFERRED).'
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
   /villages/{id}/profile:
     get:
       tags:
@@ -3717,6 +3843,67 @@ components:
         name: بيت لحم
         name_eng: Bethlehem
         description: null
+    CreateVillageNameRequest:
+      type: object
+      required:
+      - arName
+      - nameType
+      properties:
+        arName:
+          type: string
+          maxLength: 255
+        engName:
+          type: string
+          maxLength: 255
+        nameType:
+          type: string
+          enum:
+          - current
+          - alternative
+          - transliteration
+          - former
+          - historical
+        isPreferred:
+          type: boolean
+        meaning:
+          type: string
+          maxLength: 5000
+          description: Documented meaning or origin of the name.
+        sourceId:
+          type: integer
+          minimum: 1
+          description: Required for former and historical names.
+      example:
+        arName: بيت ثير
+        engName: Bethther
+        nameType: historical
+        meaning: Name recorded in Roman-era sources.
+        sourceId: 2
+    UpdateVillageNameRequest:
+      type: object
+      properties:
+        arName:
+          type: string
+          maxLength: 255
+        engName:
+          type: string
+          nullable: true
+        nameType:
+          type: string
+          enum:
+          - current
+          - alternative
+          - transliteration
+          - former
+          - historical
+        isPreferred:
+          type: boolean
+        meaning:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
     VillageName:
       type: object
       properties:
