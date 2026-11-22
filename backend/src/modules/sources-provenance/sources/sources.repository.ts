@@ -21,6 +21,7 @@ export const SOURCE_REFERENCES = [
   { table: 'population_records', resource: 'population-record' },
   { table: 'historical_events', resource: 'historical-event' },
   { table: 'landmarks', resource: 'landmark' },
+  { table: 'cultural_practices', resource: 'cultural-practice' },
   { table: 'village_agricultural_products', resource: 'agricultural-product' },
   { table: 'economic_activities', resource: 'economic-activity' },
   { table: 'facilities', resource: 'facility' },

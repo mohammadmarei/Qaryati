@@ -16,6 +16,7 @@ import type {
   AuditAction,
   AuditLog,
   Bilingual,
+  CulturalCategory,
   FacilityKind,
   Governorate,
   HeritageEntry,
@@ -166,6 +167,7 @@ export function villageFromProfile(profile: ApiVillageProfile, relations: ApiRel
     profile.facilities.data,
     profile.economicActivities.data,
     profile.agriculturalProducts.data,
+    profile.culturalPractices.data,
   ]) {
     for (const item of list as { sourceId: number | null }[]) cite(item.sourceId)
   }
@@ -216,7 +218,12 @@ export function villageFromProfile(profile: ApiVillageProfile, relations: ApiRel
       description: bi(l.descriptionAr, l.descriptionEng),
       image: displayableImage(l.imageUrl),
     })),
-    culture: [],
+    culture: profile.culturalPractices.data.map((c) => ({
+      id: `cp-${c.id}`,
+      category: c.category as CulturalCategory,
+      title: bi(c.nameAr, c.nameEng),
+      description: bi(c.descriptionAr, c.descriptionEng),
+    })),
     agriculture: {
       crops: profile.agriculturalProducts.data.map((p) => {
         const practices = bi(p.descriptionAr, p.descriptionEng)
@@ -356,6 +363,7 @@ const ENTITY_LABELS: Record<string, Bilingual> = {
   'population-record': { en: 'Population figure', ar: 'رقم سكاني' },
   'historical-event': { en: 'Historical event', ar: 'حدث تاريخي' },
   landmark: { en: 'Landmark', ar: 'معلم' },
+  'cultural-practice': { en: 'Cultural practice', ar: 'ممارسة ثقافية' },
   'agricultural-product': { en: 'Crop', ar: 'محصول' },
   'economic-activity': { en: 'Economic activity', ar: 'نشاط اقتصادي' },
   facility: { en: 'Facility', ar: 'مرفق' },
@@ -428,7 +436,7 @@ export function auditFromApi(a: ApiAuditLog, lookup: RecordLookup): AuditLog {
 
 /**
  * The dashboard's "History & heritage" page edits content blocks by section. They come from the village
- * records: the historical overview, the alternative names, landmarks, crops and facilities.
+ * records: the historical overview, the alternative names, landmarks, cultural practices, crops and facilities.
  */
 export function heritageEntriesOf(village: Village, profile: ApiVillageProfile): HeritageEntry[] {
   const at = village.updatedAt
@@ -443,6 +451,9 @@ export function heritageEntriesOf(village: Village, profile: ApiVillageProfile):
   }
   for (const l of profile.landmarks.data) {
     entries.push({ id: `lm-${l.id}`, section: 'landmarks', villageId: village.id, title: bi(l.nameAr, l.nameEng), body: bi(l.descriptionAr, l.descriptionEng), category: heritageKindFromType(l.type), updatedAt: at })
+  }
+  for (const c of profile.culturalPractices.data) {
+    entries.push({ id: `cp-${c.id}`, section: 'culture', villageId: village.id, title: bi(c.nameAr, c.nameEng), body: bi(c.descriptionAr, c.descriptionEng), category: c.category, updatedAt: at })
   }
   for (const p of profile.agriculturalProducts.data) {
     entries.push({ id: `ap-${village.id}-${p.productId}`, section: 'agriculture', villageId: village.id, title: bi(p.nameAr, p.nameEng), body: bi(p.descriptionAr, p.descriptionEng), updatedAt: at })

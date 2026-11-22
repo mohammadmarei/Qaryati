@@ -67,8 +67,12 @@ export interface HeritageSite {
   image?: string
 }
 
+/** Kinds of cultural characteristic; the API and the database accept the same list. */
+export type CulturalCategory = 'craft' | 'food' | 'agricultural-practice' | 'custom' | 'music-dance' | 'dress' | 'other'
+
 export interface CulturalPractice {
   id: string
+  category?: CulturalCategory
   title: Bilingual
   description: Bilingual
 }

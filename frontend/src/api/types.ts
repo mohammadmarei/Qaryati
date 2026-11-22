@@ -164,6 +164,18 @@ export interface ApiRelation {
   conflicting: boolean
 }
 
+export interface ApiCulturalPractice {
+  id: number
+  villageId: number
+  category: string
+  nameAr: string
+  nameEng: string | null
+  descriptionAr: string | null
+  descriptionEng: string | null
+  sourceId: number | null
+  verification: ApiVerificationSummary | null
+}
+
 /** `GET /villages/:id/profile`: the whole village page in one answer (ADR-0011). */
 export interface ApiVillageProfile {
   village: ApiVillage
@@ -171,6 +183,8 @@ export interface ApiVillageProfile {
   population: Page<ApiPopulationRecord>
   historicalEvents: Page<ApiHistoricalEvent>
   landmarks: Page<ApiLandmark>
+  culturalPractices: Page<ApiCulturalPractice>
+  relations: Page<ApiRelation>
   facilities: Page<ApiFacility>
   economicActivities: Page<ApiEconomicActivity>
   agriculturalProducts: Page<ApiVillageProduct>

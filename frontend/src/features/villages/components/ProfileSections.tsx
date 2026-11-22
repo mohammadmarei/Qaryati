@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { BookOpen, Building, Church, ExternalLink, FileText, GraduationCap, HeartPulse, Landmark, Library, Map as MapIcon, Mic, Moon, Newspaper, Store, Users } from 'lucide-react'
 import type { FacilityKind, PopulationRecord, Source, SourceType, Village } from '@/types'
-import { facilityKindLabels, heritageKindLabels, populationKindLabels, sourceTypeLabels } from '@/i18n/labels'
+import { culturalCategoryLabels, facilityKindLabels, heritageKindLabels, populationKindLabels, sourceTypeLabels } from '@/i18n/labels'
 import { images } from '@/data/images'
 import { VillagePhoto } from '@/components/brand/VillagePhoto'
 import { EmptyState } from '@/components/feedback/States'
@@ -226,6 +226,7 @@ export function Agriculture({ village }: { village: Village }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {village.culture.map((c) => (
             <div key={c.id} className="rounded-xl border border-stone-line bg-white p-4">
+              {c.category && <p className="text-[11px] font-bold uppercase tracking-wide text-olive">{pick(culturalCategoryLabels[c.category])}</p>}
               <p className="text-sm font-bold text-forest">{pick(c.title)}</p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">{pick(c.description)}</p>
             </div>

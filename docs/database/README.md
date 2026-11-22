@@ -41,6 +41,7 @@ erDiagram
   village ||--o{ population_records : "has"
   village ||--o{ historical_events : "has"
   village ||--o{ landmarks : "has"
+  village ||--o{ cultural_practices : "has"
   village ||--o{ village_agricultural_products : "grows"
   agricultural_products ||--o{ village_agricultural_products : "grown in"
   village ||--o{ economic_activities : "has"
@@ -51,6 +52,7 @@ erDiagram
   sources |o--o{ population_records : "cites"
   sources |o--o{ historical_events : "cites"
   sources |o--o{ landmarks : "cites"
+  sources |o--o{ cultural_practices : "cites"
   sources |o--o{ village_agricultural_products : "cites"
   sources |o--o{ economic_activities : "cites"
   sources |o--o{ facilities : "cites"
@@ -142,6 +144,18 @@ erDiagram
     text description_ar
     text description_eng
     varchar images
+    int source_id FK
+    timestamp created_at
+    timestamp updated_at
+  }
+  cultural_practices {
+    int id PK
+    int village_id FK
+    varchar category "checked list"
+    varchar name_ar "required"
+    varchar name_eng
+    text description_ar
+    text description_eng
     int source_id FK
     timestamp created_at
     timestamp updated_at
@@ -243,10 +257,11 @@ erDiagram
 | `population_records` | `village_id` | `village` | `CASCADE` | Population figures over the years |
 | `historical_events` | `village_id` | `village` | `CASCADE` | Timeline events |
 | `landmarks` | `village_id` | `village` | `CASCADE` | Heritage sites |
+| `cultural_practices` | `village_id` | `village` | `CASCADE` | Crafts, foods, agricultural practices, customs (added by a migration; `CHECK` on the category) |
 | `village_agricultural_products` | `village_id`, `product_id` | `village`, `agricultural_products` | `CASCADE` | Many-to-many: which village grows which crop |
 | `economic_activities` | `village_id` | `village` | `CASCADE` | Local economy |
 | `facilities` | `village_id` | `village` | `CASCADE` | Schools, clinics, mosques … |
-| `village_name`, `village_relations`, `population_records`, `historical_events`, `landmarks`, `village_agricultural_products`, `economic_activities`, `facilities` | `source_id` | `sources` | `SET NULL` | The source a record cites (optional) |
+| `village_name`, `village_relations`, `population_records`, `historical_events`, `landmarks`, `cultural_practices`, `village_agricultural_products`, `economic_activities`, `facilities` | `source_id` | `sources` | `SET NULL` | The source a record cites (optional) |
 | `user_roles` | `users_id`, `roles_id` | `users`, `roles` | `CASCADE` | Many-to-many: roles of a user |
 | `verification` | `verified_by` | `users` | `SET NULL` | Who decided the review |
 | `audit_logs` | `users_id` | `users` | `SET NULL` | Who made the change |

@@ -76,3 +76,10 @@ export const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (c
 /** class-transformer hook: `" Religious_Site "` arrives as `"religious_site"`, so the type pattern checks the normalized value. */
 export const toLowerTrimmed = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+/**
+ * Kinds of cultural characteristic (course spec, section 4). The database checks the same list
+ * (constraint chk_cp_category).
+ */
+export const CULTURAL_CATEGORIES = ['craft', 'food', 'agricultural-practice', 'custom', 'music-dance', 'dress', 'other'] as const;
+export type CulturalCategory = (typeof CULTURAL_CATEGORIES)[number];

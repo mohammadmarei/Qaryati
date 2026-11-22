@@ -1457,6 +1457,195 @@ paths:
           $ref: '#/components/responses/E409'
         '422':
           $ref: '#/components/responses/E422'
+  /villages/{villageId}/cultural-practices:
+    get:
+      tags:
+      - History & Heritage
+      summary: List the cultural practices of a village
+      operationId: get_villages_villageId_cultural_practices
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      - name: category
+        in: query
+        schema:
+          type: string
+          enum: [craft, food, agricultural-practice, custom, music-dance, dress, other]
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: Searches the Arabic and English names
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: sort
+        in: query
+        schema:
+          type: string
+        description: 'category, nameAr, createdAt; prefix - for descending. Default: category, then nameAr.'
+      description: 'Traditional crafts, foods, agricultural practices, customs, music and dance, dress. **Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CulturalPracticePage'
+        '400':
+          $ref: '#/components/responses/E400'
+        '404':
+          $ref: '#/components/responses/E404'
+    post:
+      tags:
+      - History & Heritage
+      summary: Add a cultural practice
+      operationId: post_villages_villageId_cultural_practices
+      parameters:
+      - name: villageId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Village id
+      description: |-
+        The category is one of a fixed list, checked by the API and by the database. The same village, category and name twice → `409` (`CULTURAL_PRACTICE_DUPLICATE`). The record enters the review queue and the change is written to the audit log.
+
+        **Auth:** signed-in user with role **contributor, editor or admin**.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCulturalPracticeRequest'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CulturalPractice'
+              example:
+                id: 3
+                villageId: 9
+                category: food
+                nameAr: المسخن
+                nameEng: Musakhan
+                descriptionAr: خبز الطابون مع الدجاج والبصل والسماق وزيت الزيتون.
+                descriptionEng: Taboon bread with chicken, onions, sumac and olive oil.
+                sourceId: null
+                createdAt: '2026-11-21T10:00:00.000Z'
+                updatedAt: '2026-11-21T10:00:00.000Z'
+                verification:
+                  status: pending
+                  verifiedAt: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+  /cultural-practices/{id}:
+    get:
+      tags:
+      - History & Heritage
+      summary: Get a cultural practice
+      operationId: get_cultural_practices_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** public (no token needed).'
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CulturalPractice'
+        '404':
+          $ref: '#/components/responses/E404'
+    patch:
+      tags:
+      - History & Heritage
+      summary: Edit a cultural practice
+      operationId: patch_cultural_practices_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: 'Send only what changes; null clears any field except category and nameAr. The record goes back to pending. **Auth:** editor or admin.'
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCulturalPracticeRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CulturalPractice'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+    delete:
+      tags:
+      - History & Heritage
+      summary: Delete a cultural practice
+      operationId: delete_cultural_practices_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+        description: Record id
+      description: '**Auth:** admin.'
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
   /landmarks/{id}:
     get:
       tags:
@@ -4171,12 +4360,22 @@ components:
       properties:
         village:
           $ref: '#/components/schemas/VillageDetails'
+        verification:
+          description: Review state of the village record itself; null when it has none.
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          type: object
+          nullable: true
         population:
           $ref: '#/components/schemas/PopulationRecordPage'
         historicalEvents:
           $ref: '#/components/schemas/HistoricalEventPage'
         landmarks:
           $ref: '#/components/schemas/LandmarkPage'
+        culturalPractices:
+          $ref: '#/components/schemas/CulturalPracticePage'
+        relations:
+          $ref: '#/components/schemas/VillageRelationPage'
         facilities:
           $ref: '#/components/schemas/FacilityPage'
         economicActivities:
@@ -4505,6 +4704,121 @@ components:
         sourceId:
           type: integer
           nullable: true
+    CulturalPractice:
+      type: object
+      properties:
+        id:
+          type: integer
+        villageId:
+          type: integer
+        category:
+          type: string
+          enum:
+          - craft
+          - food
+          - agricultural-practice
+          - custom
+          - music-dance
+          - dress
+          - other
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        verification:
+          allOf:
+          - $ref: '#/components/schemas/VerificationSummary'
+          type: object
+          nullable: true
+    CreateCulturalPracticeRequest:
+      type: object
+      required:
+      - category
+      - nameAr
+      properties:
+        category:
+          type: string
+          enum:
+          - craft
+          - food
+          - agricultural-practice
+          - custom
+          - music-dance
+          - dress
+          - other
+        nameAr:
+          type: string
+          maxLength: 255
+        nameEng:
+          type: string
+          maxLength: 255
+        descriptionAr:
+          type: string
+        descriptionEng:
+          type: string
+        sourceId:
+          type: integer
+          minimum: 1
+      example:
+        category: craft
+        nameAr: التطريز الفلاحي
+        nameEng: Palestinian embroidery
+        sourceId: 1
+    UpdateCulturalPracticeRequest:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+          - craft
+          - food
+          - agricultural-practice
+          - custom
+          - music-dance
+          - dress
+          - other
+        nameAr:
+          type: string
+        nameEng:
+          type: string
+          nullable: true
+        descriptionAr:
+          type: string
+          nullable: true
+        descriptionEng:
+          type: string
+          nullable: true
+        sourceId:
+          type: integer
+          nullable: true
+    CulturalPracticePage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CulturalPractice'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
     LandmarkPage:
       type: object
       required:

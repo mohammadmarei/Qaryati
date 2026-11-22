@@ -21,7 +21,7 @@ const village = {
 
 describe('VillageProfileService', () => {
   let villages: { findOne: jest.Mock };
-  let sections: Record<'population' | 'events' | 'landmarks' | 'facilities' | 'activities' | 'products', { listForVillage: jest.Mock }>;
+  let sections: Record<'population' | 'events' | 'landmarks' | 'facilities' | 'activities' | 'products' | 'culture' | 'relations', { listForVillage: jest.Mock }>;
   let service: VillageProfileService;
   let verification: { summaryFor: jest.Mock };
 
@@ -36,6 +36,8 @@ describe('VillageProfileService', () => {
       facilities: section(),
       activities: section(),
       products: section(),
+      culture: section(),
+      relations: section(),
     };
     service = new VillageProfileService(
       villages as never,
@@ -46,6 +48,8 @@ describe('VillageProfileService', () => {
       sections.activities as never,
       sections.products as never,
       verification as never,
+      sections.culture as never,
+      sections.relations as never,
     );
   });
 

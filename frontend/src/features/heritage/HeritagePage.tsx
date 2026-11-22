@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { BookMarked, Building2, History, Landmark, Pencil, Plus, Sparkles, Sprout, Trash2 } from 'lucide-react'
 import type { HeritageEntry, HeritageSection } from '@/types'
-import { facilityKindLabels, heritageKindLabels, heritageSectionLabels } from '@/i18n/labels'
+import { culturalCategoryLabels, facilityKindLabels, heritageKindLabels, heritageSectionLabels } from '@/i18n/labels'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState } from '@/components/feedback/States'
 import { Field, Input, Select, Textarea } from '@/components/forms/Fields'
@@ -36,7 +36,7 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
   const { t, pick } = useI18n()
   const { villages, saveHeritage } = useData()
   const toast = useToast()
-  const hasCategory = section === 'landmarks' || section === 'facilities'
+  const hasCategory = section === 'landmarks' || section === 'facilities' || section === 'culture'
   const hasPeriod = section === 'background' || section === 'names'
   // For historical names the period is the whole body, so the text boxes are hidden.
   const hasBody = section !== 'names'
@@ -66,7 +66,7 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
         titleEn: entry?.title.en ?? '',
         bodyAr: entry?.body.ar ?? '',
         bodyEn: entry?.body.en ?? '',
-        category: entry?.category ?? (section === 'landmarks' ? 'architecture' : section === 'facilities' ? 'school' : ''),
+        category: entry?.category ?? (section === 'landmarks' ? 'architecture' : section === 'facilities' ? 'school' : section === 'culture' ? 'custom' : ''),
         period: entry?.period ?? '',
       })
   }, [open, entry, reset, section])
@@ -130,7 +130,13 @@ function EntryDialog({ open, onClose, section, entry }: { open: boolean; onClose
             <Field label={t('Category', 'التصنيف')}>
               {(id) => (
                 <Select id={id} {...register('category')}>
-                  {section === 'landmarks'
+                  {section === 'culture'
+                    ? (Object.keys(culturalCategoryLabels) as (keyof typeof culturalCategoryLabels)[]).map((k) => (
+                        <option key={k} value={k}>
+                          {pick(culturalCategoryLabels[k])}
+                        </option>
+                      ))
+                    : section === 'landmarks'
                     ? (Object.keys(heritageKindLabels) as (keyof typeof heritageKindLabels)[]).map((k) => (
                         <option key={k} value={k}>
                           {pick(heritageKindLabels[k])}
@@ -219,6 +225,7 @@ export function HeritagePage() {
     if (!c) return null
     if (section === 'landmarks' && c in heritageKindLabels) return pick(heritageKindLabels[c as keyof typeof heritageKindLabels])
     if (section === 'facilities' && c in facilityKindLabels) return pick(facilityKindLabels[c as keyof typeof facilityKindLabels])
+    if (section === 'culture' && c in culturalCategoryLabels) return pick(culturalCategoryLabels[c as keyof typeof culturalCategoryLabels])
     return c
   }
 
@@ -260,10 +267,10 @@ export function HeritagePage() {
                 </option>
               ))}
             </Select>
-            {(section === 'landmarks' || section === 'facilities') && (
+            {(section === 'landmarks' || section === 'facilities' || section === 'culture') && (
               <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('Filter by category', 'التصفية حسب التصنيف')} className="h-10 md:w-48">
                 <option value="">{t('All categories', 'جميع التصنيفات')}</option>
-                {Object.entries(section === 'landmarks' ? heritageKindLabels : facilityKindLabels).map(([k, v]) => (
+                {Object.entries(section === 'landmarks' ? heritageKindLabels : section === 'culture' ? culturalCategoryLabels : facilityKindLabels).map(([k, v]) => (
                   <option key={k} value={k}>
                     {pick(v)}
                   </option>

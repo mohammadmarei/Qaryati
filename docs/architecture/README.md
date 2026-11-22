@@ -173,7 +173,7 @@ either.
 | `villages` | Village identity, current/alternative/historical names and their meaning, administrative affiliation; list endpoint with filtering, search, sorting, pagination | `village`, `village_name`, `governorate` | `feature/villages` |
 | `geography` | Coordinates, location description, nearby villages/cities with distance, elevation, land area | `village` (geo columns), `village_relations` | `feature/geography` |
 | `population` | Population as historical records with year, value, figure type and source; validation and consistency rules | `population_records` | `feature/population` |
-| `history-heritage` | Historical overview, timeline events, landmarks and heritage sites, cultural characteristics | `historical_events`, `landmarks` | `feature/history-heritage` |
+| `history-heritage` | Historical overview, timeline events, landmarks and heritage sites, cultural characteristics | `historical_events`, `landmarks`, `cultural_practices` | `feature/history-heritage` |
 | `economy-facilities` | Crops and agricultural products, local economic activities, public facilities | `agricultural_products`, `village_agricultural_products`, `economic_activities`, `facilities` | `feature/economy-facilities` |
 | `sources-provenance` | Source records, verification status, who may create/edit/verify/remove what, strategy for conflicting or incomplete data | `sources`, `verification` | `feature/sources-provenance` |
 | `audit-log` | Append-only record of important changes: who, what, when, old and new value | `audit_logs` | `feature/audit-log` |

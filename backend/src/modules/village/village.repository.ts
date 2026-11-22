@@ -189,11 +189,12 @@ export class VillageRepository {
       `SELECT 'population' AS kind, COUNT(*) AS n FROM population_records WHERE village_id = ?
        UNION ALL SELECT 'historicalEvents', COUNT(*) FROM historical_events WHERE village_id = ?
        UNION ALL SELECT 'landmarks', COUNT(*) FROM landmarks WHERE village_id = ?
+       UNION ALL SELECT 'culturalPractices', COUNT(*) FROM cultural_practices WHERE village_id = ?
        UNION ALL SELECT 'facilities', COUNT(*) FROM facilities WHERE village_id = ?
        UNION ALL SELECT 'economicActivities', COUNT(*) FROM economic_activities WHERE village_id = ?
        UNION ALL SELECT 'agriculturalProducts', COUNT(*) FROM village_agricultural_products WHERE village_id = ?
        UNION ALL SELECT 'relations', COUNT(*) FROM village_relations WHERE village_id = ? OR related_village_id = ?`,
-      [villageId, villageId, villageId, villageId, villageId, villageId, villageId, villageId],
+      [villageId, villageId, villageId, villageId, villageId, villageId, villageId, villageId, villageId],
     );
     return Object.fromEntries(rows.filter((r) => Number(r.n) > 0).map((r) => [r.kind, Number(r.n)]));
   }

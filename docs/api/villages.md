@@ -68,6 +68,8 @@ The whole village page in one response: use it instead of one request per sectio
   "population": { "data": [ "..." ], "meta": { "page": 1, "limit": 100, "totalItems": 3, "totalPages": 1 } },
   "historicalEvents": { "data": [ "..." ], "meta": { "...": "..." } },
   "landmarks": { "data": [ "..." ], "meta": { "...": "..." } },
+  "culturalPractices": { "data": [ "..." ], "meta": { "...": "..." } },
+  "relations": { "data": [ "..." ], "meta": { "...": "..." } },
   "facilities": { "data": [ "..." ], "meta": { "...": "..." } },
   "economicActivities": { "data": [ "..." ], "meta": { "...": "..." } },
   "agriculturalProducts": { "data": [ "..." ], "meta": { "...": "..." } },
