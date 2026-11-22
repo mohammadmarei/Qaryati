@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { BookOpen, Building2, Check, ChevronLeft, FileText, Map as MapIcon, MessageSquareText, Search, UsersRound } from 'lucide-react'
+import { BookOpen, Building2, Check, ChevronLeft, FileText, Mail, Map as MapIcon, MessageSquareText, Search, UsersRound } from 'lucide-react'
 import { governorates } from '@/data/governorates'
 import { images } from '@/data/images'
-import { ButtonLink, Button } from '@/components/ui/Button'
+import { ButtonLink, Button, buttonClass } from '@/components/ui/Button'
+import { mailtoContact } from '@/config/contact'
 import { Reveal } from '@/components/ui/Reveal'
 import { SectionHeading } from '@/components/layout/Sections'
 import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
-import { useToast } from '@/hooks/useToast'
 import { cn, container } from '@/utils/cn'
 import { VillageCard } from '../villages/components/VillageCard'
 import { isPublic } from '../villages/utils'
@@ -24,7 +24,8 @@ export function HeroSection() {
     navigate(`/villages${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)
   }
 
-  const quick = ['battir', 'lifta', 'sebastia', 'artas'].map((id) => villages.find((v) => v.id === id)).filter((v): v is NonNullable<typeof v> => Boolean(v))
+  // Shortcuts to featured published villages first, then other published ones.
+  const quick = villages.filter(isPublic).sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 4)
 
   return (
     <section className="relative min-h-[610px] overflow-hidden text-white">
@@ -120,7 +121,6 @@ export function StatsStrip() {
           </div>
         ))}
       </div>
-      <p className="pb-4 text-center text-[11px] text-muted/80">{t('Figures are computed from the demo dataset.', 'الأرقام محسوبة من البيانات التجريبية.')}</p>
     </section>
   )
 }
@@ -259,52 +259,30 @@ export function AboutSection() {
 
 export function NewsletterSection() {
   const { t } = useI18n()
-  const toast = useToast()
-  const [email, setEmail] = useState('')
-  const [error, setError] = useState('')
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError(t('Enter a valid email address', 'أدخل بريدًا إلكترونيًا صحيحًا'))
-      return
-    }
-    setError('')
-    setEmail('')
-    toast.success(t('Subscribed (demo)', 'تم الاشتراك (تجريبي)'), t('No email was stored or sent.', 'لم يُحفظ أو يُرسل أي بريد.'))
-  }
-
   return (
     <section className="bg-forest py-14 text-white" aria-labelledby="news-title">
       <div className={cn(container, 'flex flex-col justify-between gap-8 lg:flex-row lg:items-center lg:gap-12')}>
         <div>
           <span className="mb-2.5 block text-xs font-extrabold tracking-[0.08em] text-gold uppercase">{t('Stay in touch', 'ابقَ على صلة')}</span>
           <h2 id="news-title" className="text-[28px] font-bold">
-            {t('New stories from the memory of Palestine', 'قصص جديدة من ذاكرة فلسطين')}
+            {t('Do you know the story of your village?', 'هل تعرف حكاية قريتك؟')}
           </h2>
-          <p className="mt-2 text-[13px] text-[#b8cbc7]">{t('Subscribe to our monthly newsletter for newly added villages and documents.', 'اشترك في نشرتنا الشهرية لتصلك أحدث القرى والوثائق المضافة.')}</p>
+          <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-[#b8cbc7]">
+            {t(
+              'Send us documents, photos or corrections with their sources, or create a contributor account and submit them for review.',
+              'أرسل لنا وثائق أو صورًا أو تصحيحات مع مصادرها، أو أنشئ حساب مساهم وأرسلها للمراجعة.',
+            )}
+          </p>
         </div>
-        <form onSubmit={onSubmit} noValidate className="w-full lg:w-[460px]">
-          <div className="flex rounded-[10px] bg-white p-1.5">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t('Your email address', 'بريدك الإلكتروني')}
-              aria-label={t('Email address', 'البريد الإلكتروني')}
-              aria-invalid={!!error || undefined}
-              className="min-w-0 flex-1 px-3.5 text-ink outline-none"
-            />
-            <Button type="submit" variant="gold">
-              {t('Subscribe', 'اشترك الآن')}
-            </Button>
-          </div>
-          {error && (
-            <p role="alert" className="mt-2 text-xs text-[#f3c5c5]">
-              {error}
-            </p>
-          )}
-        </form>
+        <div className="flex flex-wrap gap-3">
+          <a href={mailtoContact('Qaryati: village information')} className={buttonClass('gold', 'lg')}>
+            <Mail className="size-4" aria-hidden />
+            {t('Email us', 'راسلنا')}
+          </a>
+          <ButtonLink to="/register" variant="outline" size="lg" className="border-white/40 text-white hover:bg-white/10">
+            {t('Become a contributor', 'كن مساهمًا')}
+          </ButtonLink>
+        </div>
       </div>
     </section>
   )

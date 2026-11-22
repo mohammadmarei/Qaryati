@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Bell, BellOff, ChevronDown, House, LogOut, Menu, Search, Settings, UserCircle } from 'lucide-react'
-import { notifications as seedNotifications } from '@/data/dashboard'
 import { roleLabels } from '@/i18n/labels'
 import { useAuth } from '@/hooks/useAuth'
+import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
 import { cn } from '@/utils/cn'
 import { storage } from '@/utils/storage'
@@ -20,7 +20,20 @@ export function DashboardHeader({ onMenu, onLogout }: { onMenu: () => void; onLo
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [readIds, setReadIds] = useState<string[]>(() => storage.getJSON<string[]>(READ_KEY, []))
-  const items = seedNotifications.map((n) => ({ ...n, read: n.read || readIds.includes(n.id) }))
+  const { submissions } = useData()
+  // Notifications are the records waiting in the review queue, newest first (empty for roles without access).
+  const items = submissions
+    .filter((s) => s.status === 'pending')
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+    .slice(0, 8)
+    .map((s) => ({
+      id: `review-${s.id}`,
+      title: { en: 'Awaiting review', ar: 'بانتظار المراجعة' },
+      body: s.summary,
+      at: s.submittedAt,
+      read: readIds.includes(`review-${s.id}`),
+      href: '/dashboard/reviews',
+    }))
   const unread = items.filter((n) => !n.read).length
 
   const markRead = (ids: string[]) => {

@@ -53,7 +53,7 @@ function Section({
 
 export function SettingsPage() {
   const { t, lang, setLang } = useI18n();
-  const { resetDemoData } = useData();
+  const { reloadData } = useData();
   const toast = useToast();
   const [saved, setSaved] = useState<Settings>(() => ({
     ...defaultSettings,
@@ -202,8 +202,8 @@ export function SettingsPage() {
           </Field>
           <p className="rounded-xl bg-beige px-4 py-3 text-xs text-muted">
             {t(
-              "A dark theme is not part of this demo.",
-              "الوضع الداكن غير متوفر في هذا العرض.",
+              "A dark theme is not available yet.",
+              "الوضع الداكن غير متوفر حاليًا.",
             )}
           </p>
         </Section>
@@ -307,17 +307,17 @@ export function SettingsPage() {
 
         <Section
           icon={<Database className="size-5" />}
-          title={t("Demo data", "البيانات التجريبية")}
+          title={t("Data", "البيانات")}
           description={t(
-            "Changes you make are kept in this browser.",
-            "تُحفظ التغييرات التي تجريها في هذا المتصفح.",
+            "Records are stored on the server.",
+            "تُحفظ السجلات على الخادم.",
           )}
         >
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-accent/25 bg-accent-50/50 p-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-ink/80">
               {t(
-                "Restore all villages, records, users and logs to their original sample state.",
-                "إعادة جميع القرى والسجلات والمستخدمين والسجلات إلى حالتها التجريبية الأصلية.",
+                "Reload villages, records, users and logs from the server.",
+                "إعادة تحميل القرى والسجلات والمستخدمين والسجل من الخادم.",
               )}
             </p>
             <Button
@@ -326,7 +326,7 @@ export function SettingsPage() {
               icon={<RotateCcw className="size-4" />}
               onClick={() => setResetOpen(true)}
             >
-              {t("Reset demo data", "إعادة ضبط البيانات")}
+              {t("Reload data", "إعادة تحميل البيانات")}
             </Button>
           </div>
         </Section>
@@ -365,14 +365,14 @@ export function SettingsPage() {
       <ConfirmDialog
         open={resetOpen}
         onClose={() => setResetOpen(false)}
-        title={t("Reset demo data?", "إعادة ضبط البيانات التجريبية؟")}
+        title={t("Reload data?", "إعادة تحميل البيانات؟")}
         description={t(
-          "All local changes — new villages, edits, deletions and review decisions — will be discarded.",
-          "ستُحذف جميع التغييرات المحلية — القرى الجديدة والتعديلات والحذف وقرارات المراجعة.",
+          "Everything is fetched again from the server. Saved changes are kept.",
+          "يُعاد جلب كل شيء من الخادم، والتغييرات المحفوظة تبقى كما هي.",
         )}
-        confirmLabel={t("Reset data", "إعادة الضبط")}
+        confirmLabel={t("Reload", "إعادة التحميل")}
         onConfirm={async () => {
-          await resetDemoData();
+          await reloadData();
           toast.success(t("Data reloaded from the server", "أُعيد تحميل البيانات من الخادم"));
         }}
       />

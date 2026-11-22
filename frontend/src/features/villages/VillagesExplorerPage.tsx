@@ -4,7 +4,7 @@ import { LayoutGrid, List, Search, SearchX, X } from 'lucide-react'
 import type { VerificationStatus } from '@/types'
 import { governorates } from '@/data/governorates'
 import { verificationLabels } from '@/i18n/labels'
-import { CardSkeleton, EmptyState, ErrorState } from '@/components/feedback/States'
+import { CardSkeleton, EmptyState } from '@/components/feedback/States'
 import { PageHero } from '@/components/layout/Sections'
 import { Button } from '@/components/ui/Button'
 import { Chip } from '@/components/ui/Misc'
@@ -36,7 +36,6 @@ export function VillagesExplorerPage() {
   const sort = (params.get('sort') as SortKey) || 'name-asc'
   const view = params.get('view') === 'list' ? 'list' : 'grid'
   const page = Number(params.get('page') ?? '1') || 1
-  const simulateError = params.get('demo') === 'error'
 
   const update = (patch: Record<string, string | null>, resetPage = true) => {
     const next = new URLSearchParams(params)
@@ -173,9 +172,7 @@ export function VillagesExplorerPage() {
           </div>
         </div>
 
-        {simulateError ? (
-          <ErrorState onRetry={() => update({ demo: null })} description={t('Example of the error state (triggered by ?demo=error).', 'مثال على حالة الخطأ (مفعّلة عبر ‎?demo=error).')} />
-        ) : loading ? (
+        {loading ? (
           <div className={cn('grid gap-5', view === 'grid' ? 'sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1')}>
             {Array.from({ length: view === 'grid' ? 6 : 3 }, (_, i) => (
               <CardSkeleton key={i} />
@@ -204,7 +201,7 @@ export function VillagesExplorerPage() {
           </ul>
         )}
 
-        {!loading && !simulateError && results.length > 0 && (
+        {!loading && results.length > 0 && (
           <Pagination
             className="mt-10"
             page={current}

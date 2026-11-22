@@ -1,11 +1,12 @@
 import { Link } from 'react-router'
 import { Mail, MapPin, Phone } from 'lucide-react'
+import { contact } from '@/config/contact'
 import { useI18n } from '@/hooks/useI18n'
 import { cn, container } from '@/utils/cn'
 import { Logo } from '../brand/Logo'
 
 export function PublicFooter() {
-  const { t } = useI18n()
+  const { t, pick } = useI18n()
   const year = new Date().getFullYear()
 
   const columns = [
@@ -47,17 +48,19 @@ export function PublicFooter() {
           <ul className="mt-5 space-y-2 text-[13px] text-[#9fb4b0]">
             <li className="flex items-center gap-2">
               <Mail className="size-4 text-gold" aria-hidden />
-              <a href="mailto:hello@qaryati.demo" className="hover:text-white">
-                hello@qaryati.demo
+              <a href={`mailto:${contact.email}`} className="break-all hover:text-white" dir="ltr">
+                {contact.email}
               </a>
             </li>
             <li className="flex items-center gap-2">
               <Phone className="size-4 text-gold" aria-hidden />
-              <span dir="ltr">+970 2 000 0000</span>
+              <a href={`tel:${contact.phoneIntl}`} className="hover:text-white" dir="ltr">
+                {contact.phone}
+              </a>
             </li>
             <li className="flex items-center gap-2">
               <MapPin className="size-4 text-gold" aria-hidden />
-              {t('Ramallah, Palestine', 'رام الله، فلسطين')}
+              {pick(contact.location)}
             </li>
           </ul>
         </div>
@@ -80,7 +83,7 @@ export function PublicFooter() {
         <span>
           © {year} {t('Qaryati. Knowledge belongs to everyone.', 'قريتي. المعرفة حق للجميع.')}
         </span>
-        <span>{t('Frontend demo — records shown are sample data.', 'نسخة عرض للواجهة — السجلات المعروضة بيانات تجريبية.')}</span>
+        <span>{t('Every record cites its source and is reviewed before publishing.', 'كل سجل موثّق بمصدره ويُراجَع قبل النشر.')}</span>
       </div>
     </footer>
   )

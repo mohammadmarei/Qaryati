@@ -20,7 +20,6 @@ const AboutPage = page(() => import('@/features/about/AboutPage'), 'AboutPage')
 const LoginPage = page(() => import('@/features/auth/LoginPage'), 'LoginPage')
 const RegisterPage = page(() => import('@/features/auth/RegisterPage'), 'RegisterPage')
 const ForgotPasswordPage = page(() => import('@/features/auth/ForgotPasswordPage'), 'ForgotPasswordPage')
-const ResetPasswordPage = page(() => import('@/features/auth/ResetPasswordPage'), 'ResetPasswordPage')
 
 const DashboardOverviewPage = page(() => import('@/features/dashboard/DashboardOverviewPage'), 'DashboardOverviewPage')
 const VillagesManagementPage = page(() => import('@/features/dashboard/VillagesManagementPage'), 'VillagesManagementPage')
@@ -56,7 +55,6 @@ export const router = createBrowserRouter([
           { path: '/login', element: <LoginPage /> },
           { path: '/register', element: <RegisterPage /> },
           { path: '/forgot-password', element: <ForgotPasswordPage /> },
-          { path: '/reset-password', element: <ResetPasswordPage /> },
         ],
       },
       {

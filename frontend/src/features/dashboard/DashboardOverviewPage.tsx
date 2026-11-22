@@ -8,7 +8,7 @@ import { auditActionLabels, submissionKindLabels, verificationLabels } from '@/i
 import { PageHeader } from '@/components/layout/PageHeader'
 import { VillagePhoto } from '@/components/brand/VillagePhoto'
 import { EmptyState } from '@/components/feedback/States'
-import { Badge, RecordStatusBadge, DemoBadge } from '@/components/ui/Badge'
+import { Badge, RecordStatusBadge } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Misc'
 import { ChartCard, StatCard } from '@/components/ui/StatCard'
@@ -90,7 +90,7 @@ export function DashboardOverviewPage() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={t('Total villages', 'إجمالي القرى')} value={formatNumber(stats.total)} icon={<MapPinned className="size-5" />} tone="forest" hint={<DemoBadge />} />
+        <StatCard label={t('Total villages', 'إجمالي القرى')} value={formatNumber(stats.total)} icon={<MapPinned className="size-5" />} tone="forest" />
         <StatCard label={t('Verified villages', 'قرى موثّقة')} value={formatNumber(stats.verified)} icon={<ShieldCheck className="size-5" />} hint={t(`${Math.round((stats.verified / Math.max(stats.total, 1)) * 100)}% of records`, `${Math.round((stats.verified / Math.max(stats.total, 1)) * 100)}% من السجلات`)} />
         <StatCard label={t('Pending records', 'سجلات معلّقة')} value={formatNumber(stats.pending)} icon={<Hourglass className="size-5" />} tone="gold" hint={t('Awaiting verification', 'بانتظار التحقق')} />
         <StatCard label={t('Draft records', 'مسودات')} value={formatNumber(stats.drafts)} icon={<FileEdit className="size-5" />} tone="accent" hint={t('Not yet submitted', 'لم تُرسل بعد')} />

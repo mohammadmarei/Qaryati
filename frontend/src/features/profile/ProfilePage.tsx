@@ -5,16 +5,16 @@ import { z } from 'zod'
 import { CalendarDays, CircleDot, Clock, KeyRound, Mail, Save, ShieldCheck } from 'lucide-react'
 import { roleLabels } from '@/i18n/labels'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Field, Input, PasswordInput } from '@/components/forms/Fields'
+import { Field, Input } from '@/components/forms/Fields'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonClass } from '@/components/ui/Button'
 import { Avatar } from '@/components/ui/Misc'
 import { useAuth } from '@/hooks/useAuth'
 import { useData } from '@/hooks/useData'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { sleep } from '@/utils/misc'
-import { PasswordStrength, passwordScore } from '../auth/PasswordStrength'
+import { mailtoContact } from '@/config/contact'
 
 export function ProfilePage() {
   const { t, pick, formatDate, formatRelative } = useI18n()
@@ -30,17 +30,6 @@ export function ProfilePage() {
   type Info = z.infer<typeof infoSchema>
   const info = useForm<Info>({ resolver: zodResolver(infoSchema), defaultValues: { name: user?.name ?? '', email: user?.email ?? '', organization: user?.organization ?? '' } })
 
-  const pwSchema = z
-    .object({
-      current: z.string().min(1, t('Enter your current password', 'أدخل كلمة المرور الحالية')),
-      next: z.string().min(8, t('Use at least 8 characters', 'استخدم 8 أحرف على الأقل')).refine((p) => passwordScore(p) >= 3, t('Choose a stronger password', 'اختر كلمة مرور أقوى')),
-      confirm: z.string(),
-    })
-    .refine((v) => v.next === v.confirm, { path: ['confirm'], message: t('Passwords do not match', 'كلمتا المرور غير متطابقتين') })
-    .refine((v) => v.next !== v.current, { path: ['next'], message: t('New password must differ from the current one', 'يجب أن تختلف كلمة المرور الجديدة عن الحالية') })
-  type Pw = z.infer<typeof pwSchema>
-  const pw = useForm<Pw>({ resolver: zodResolver(pwSchema), defaultValues: { current: '', next: '', confirm: '' } })
-
   useEffect(() => {
     if (user) info.reset({ name: user.name, email: user.email, organization: user.organization ?? '' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -54,12 +43,6 @@ export function ProfilePage() {
     updateUser(user.id, { name: v.name, email: v.email, organization: v.organization || undefined })
     info.reset(v)
     toast.success(t('Profile saved', 'تم حفظ الملف الشخصي'), t('Updated locally in this browser.', 'تم التحديث محليًا في هذا المتصفح.'))
-  }
-
-  const savePw = async () => {
-    await sleep(800)
-    pw.reset()
-    toast.success(t('Password changed (simulated)', 'تم تغيير كلمة المرور (محاكاة)'), t('Demo credentials stay the same.', 'بيانات الدخول التجريبية لا تتغير.'))
   }
 
   const myActivity = auditLogs.filter((l) => l.userId === user.id).length
@@ -154,21 +137,16 @@ export function ProfilePage() {
             <h2 id="pw-h" className="text-lg font-semibold text-ink">
               {t('Change password', 'تغيير كلمة المرور')}
             </h2>
-            <form onSubmit={pw.handleSubmit(savePw)} noValidate className="mt-6 max-w-xl space-y-5">
-              <Field label={t('Current password', 'كلمة المرور الحالية')} required error={pw.formState.errors.current?.message}>
-                {(id, d) => <PasswordInput id={id} autoComplete="current-password" aria-describedby={d} invalid={!!pw.formState.errors.current} {...pw.register('current')} />}
-              </Field>
-              <Field label={t('New password', 'كلمة المرور الجديدة')} required error={pw.formState.errors.next?.message}>
-                {(id, d) => <PasswordInput id={id} autoComplete="new-password" aria-describedby={d} invalid={!!pw.formState.errors.next} {...pw.register('next')} />}
-              </Field>
-              <PasswordStrength password={pw.watch('next') ?? ''} />
-              <Field label={t('Confirm new password', 'تأكيد كلمة المرور الجديدة')} required error={pw.formState.errors.confirm?.message}>
-                {(id, d) => <PasswordInput id={id} autoComplete="new-password" aria-describedby={d} invalid={!!pw.formState.errors.confirm} {...pw.register('confirm')} />}
-              </Field>
-              <Button type="submit" variant="secondary" loading={pw.formState.isSubmitting} icon={<KeyRound className="size-4" />}>
-                {t('Update password', 'تحديث كلمة المرور')}
-              </Button>
-            </form>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
+              {t(
+                'Passwords are changed by the platform administrators. Email us from your account address and we will set a new one.',
+                'تغيّر إدارة المنصة كلمات المرور. راسلنا من بريد حسابك وسنعيّن لك كلمة مرور جديدة.',
+              )}
+            </p>
+            <a href={mailtoContact('Qaryati password change')} className={buttonClass('secondary', 'md', 'mt-5')}>
+              <KeyRound className="size-4" aria-hidden />
+              {t('Email the administrators', 'راسل الإدارة')}
+            </a>
           </section>
         </div>
       </div>
