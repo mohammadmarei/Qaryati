@@ -108,7 +108,7 @@ export function VillageDetailsPage() {
     <div>
       {/* Cover */}
       <section className="relative h-[440px] text-white sm:h-[480px]">
-        <VillagePhoto village={village} alt={t(`View of ${village.name.en}`, `منظر من قرية ${village.name.ar}`)} className="absolute inset-0" eager />
+        <VillagePhoto village={village} alt={village.coverCaption || t(`View of ${village.name.en}`, `منظر من قرية ${village.name.ar}`)} className="absolute inset-0" eager />
         <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(6,33,29,.92),rgba(6,33,29,.05)_70%)]" aria-hidden />
         <div className={cn(container, 'relative flex h-full flex-col justify-end pb-11')}>
           <Breadcrumbs tone="light" items={[{ label: t('Home', 'الرئيسية'), to: '/' }, { label: t('Villages', 'القرى'), to: '/villages' }, { label: pick(village.name) }]} className="mb-auto pt-7" />
@@ -131,6 +131,12 @@ export function VillageDetailsPage() {
           </p>
           {village.depopulated && <p className="mt-3 max-w-xl rounded-xl bg-black/30 px-4 py-2.5 text-sm backdrop-blur">{pick(village.depopulated.note)}</p>}
         </div>
+        {village.coverImage && village.coverCaption && (
+          <p className="absolute end-3 bottom-2 max-w-[70%] truncate text-[11px] text-white/70" dir="auto" title={village.coverCaption}>
+            {t('Photo: ', 'صورة: ')}
+            {village.coverCaption}
+          </p>
+        )}
       </section>
 
       {/* Section tabs */}

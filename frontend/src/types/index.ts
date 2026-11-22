@@ -132,8 +132,10 @@ export interface Village {
   agriculture: Agriculture
   facilities: Facility[]
   sourceIds: string[]
-  /** Main photo of the village (data URL in the demo). Falls back to a stock photo, then to `art`. */
+  /** Main photo of the village; without one the page shows `art`. */
   coverImage?: string
+  /** Description of the photo with its author and licence, shown as its caption. */
+  coverCaption?: string
   art: ArtDirection
   featured?: boolean
   /** Depopulated or destroyed villages are documented too. */
