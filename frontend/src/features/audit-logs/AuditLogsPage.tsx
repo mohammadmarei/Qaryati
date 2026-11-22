@@ -60,7 +60,7 @@ export function AuditLogsPage() {
     const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = 'qaryati-audit-log-demo.csv'
+    a.download = 'qaryati-audit-log.csv'
     a.click()
     URL.revokeObjectURL(a.href)
     toast.success(t('CSV exported', 'تم تصدير الملف'), t(`${rows.length} rows downloaded from local data.`, `تم تنزيل ${rows.length} سطرًا من البيانات المحلية.`))
@@ -192,7 +192,7 @@ export function AuditLogsPage() {
           </div>
           <p className="mt-4 flex items-center gap-2 text-xs text-muted">
             <FileClock className="size-3.5" />
-            {t('Entries are mock records plus actions you perform in this browser.', 'السجلات بيانات تجريبية إضافةً إلى الإجراءات التي تنفّذها في هذا المتصفح.')}
+            {t('Every create, update, delete and review decision is recorded by the server.', 'يسجّل الخادم كل عملية إضافة وتعديل وحذف وقرار مراجعة.')}
           </p>
         </>
       )}

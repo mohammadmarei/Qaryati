@@ -37,7 +37,7 @@ import type { HeritageKind } from '@/types'
 /*
  * The app's data, loaded from the Qaryati API.
  *
- * Pages read plain lists (villages, population, sources, …) through useData(), as they did with the demo
+ * Pages read plain lists (villages, population, sources, …) through useData(), as they did with the earlier
  * store, and every change goes to the API first: the store only reflects what the server saved. After a
  * write, the village concerned is read again with `Cache-Control: no-cache`, so the 30-second profile
  * cache (ADR-0011) never shows an editor stale data. Errors are thrown as ApiError for the page to show.
@@ -77,7 +77,8 @@ export interface DataApi extends DataState {
   /** Loads everything from the API again. */
   reload: () => Promise<void>
   /** Kept for the settings page: the data lives on the server, so this reloads it. */
-  resetDemoData: () => Promise<void>
+  /** Fetches every list again from the API. */
+  reloadData: () => Promise<void>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -601,7 +602,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       reviewSubmission,
       updateUser,
       reload: loadAll,
-      resetDemoData: loadAll,
+      reloadData: loadAll,
     }),
     [state, submissions, auditLogs, loading, saveVillage, deleteVillage, savePopulation, deletePopulation, setVillagePopulation, addSubmission, saveSource, deleteSource, saveHeritage, deleteHeritage, reviewSubmission, updateUser, loadAll],
   )

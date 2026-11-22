@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { BookOpen, Building, Church, ExternalLink, FileText, GraduationCap, HeartPulse, Landmark, Library, Map as MapIcon, Mic, Moon, Newspaper, Store, Users } from 'lucide-react'
 import type { FacilityKind, PopulationRecord, Source, SourceType, Village } from '@/types'
 import { culturalCategoryLabels, facilityKindLabels, heritageKindLabels, populationKindLabels, sourceTypeLabels } from '@/i18n/labels'
-import { images } from '@/data/images'
 import { VillagePhoto } from '@/components/brand/VillagePhoto'
 import { EmptyState } from '@/components/feedback/States'
 import { Badge } from '@/components/ui/Badge'
@@ -71,7 +70,7 @@ export function PopulationBlock({ records, sources }: { records: PopulationRecor
           </tbody>
         </table>
         <p className="border-t border-stone-line bg-gold-50 px-4 py-2.5 text-xs text-[#7a5f2b]">
-          {t('Figures in this demo are illustrative and not citable statistics.', 'الأرقام في هذا العرض توضيحية ولا يُستشهد بها كإحصاءات.')}
+          {t('Each figure links to its source; estimates are marked as such.', 'لكل رقم مصدره المذكور، والتقديرات مُعلَّمة بأنها تقديرات.')}
         </p>
       </div>
     </div>
@@ -98,8 +97,6 @@ export function Timeline({ village }: { village: Village }) {
   )
 }
 
-const heritagePhotos = [images.valley, images.battir, images.sebastia, images.olive, images.arraba]
-
 export function HeritageGrid({ village }: { village: Village }) {
   const { pick, t } = useI18n()
   if (!village.heritage.length) {
@@ -107,11 +104,11 @@ export function HeritageGrid({ village }: { village: Village }) {
   }
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {village.heritage.map((h, i) => (
+      {village.heritage.map((h) => (
         <article key={h.id} className="group overflow-hidden rounded-[14px] border border-stone-line bg-white">
           <VillagePhoto
             village={{ id: h.id, art: village.art }}
-            src={h.image || heritagePhotos[i % heritagePhotos.length]}
+            src={h.image}
             alt={pick(h.name)}
             className="h-44"
             imgClassName="transition-transform duration-500 group-hover:scale-[1.04]"

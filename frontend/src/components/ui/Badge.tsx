@@ -79,13 +79,3 @@ export function ReviewStatusBadge({ status }: { status: ReviewStatus }) {
     </Badge>
   )
 }
-
-/** Marks figures that are sample values rather than real statistics. */
-export function DemoBadge({ className }: { className?: string }) {
-  const { t } = useI18n()
-  return (
-    <Badge tone="gold" className={className}>
-      {t('Demo data', 'بيانات تجريبية')}
-    </Badge>
-  )
-}

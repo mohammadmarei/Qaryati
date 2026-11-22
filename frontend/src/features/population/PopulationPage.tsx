@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { IconAction } from '@/components/tables/IconAction'
 import { Field, Input, Select, Textarea } from '@/components/forms/Fields'
-import { Badge, DemoBadge } from '@/components/ui/Badge'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog'
 import { ChartCard, StatCard } from '@/components/ui/StatCard'
@@ -209,7 +209,6 @@ export function PopulationPage() {
               ))}
           </Select>
         </div>
-        <DemoBadge className="sm:ms-auto" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">

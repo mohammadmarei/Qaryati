@@ -1,10 +1,9 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Role, User } from '@/types'
+import type { User } from '@/types'
 import { api, ApiError, setAccessToken, setUnauthorizedHandler } from '@/api/client'
 import { userFromApi } from '@/api/mappers'
 import type { ApiLoginResponse, ApiUser } from '@/api/types'
 import { storage } from '@/utils/storage'
-import { DEMO_ACCOUNTS } from './demo-accounts'
 
 /*
  * Sign-in against the API (POST /auth/login, JWT). The access token is kept in memory, and in
@@ -27,7 +26,6 @@ export interface AuthValue {
   /** True while a remembered session is being checked on start-up. */
   restoring: boolean
   login: (email: string, password: string, remember: boolean) => Promise<LoginResult>
-  loginAsRole: (role: Role) => Promise<LoginResult>
   register: (name: string, email: string, password: string) => Promise<{ ok: boolean; error?: 'exists' | 'invalid' | 'network' }>
   logout: () => void
   /** Name and organisation shown in this browser; the API has no endpoint for editing one's own profile. */
@@ -98,11 +96,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const loginAsRole = useCallback<AuthValue['loginAsRole']>(
-    (role) => login(DEMO_ACCOUNTS[role].email, DEMO_ACCOUNTS[role].password, true),
-    [login],
-  )
-
   const register = useCallback<AuthValue['register']>(async (name, email, password) => {
     try {
       await api<ApiLoginResponse>('/auth/register', { method: 'POST', body: { fullName: name.trim(), email: email.trim().toLowerCase(), password } })
@@ -128,8 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo(
-    () => ({ user, restoring, login, loginAsRole, register, logout, updateUser }),
-    [user, restoring, login, loginAsRole, register, logout, updateUser],
+    () => ({ user, restoring, login, register, logout, updateUser }),
+    [user, restoring, login, register, logout, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

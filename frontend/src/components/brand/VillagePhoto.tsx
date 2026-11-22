@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import type { Village } from '@/types'
-import { photoFor } from '@/data/images'
 import { cn } from '@/utils/cn'
 import { VillageArt } from './VillageArt'
 
 /**
- * A village cover photo. If the image cannot be loaded (offline, blocked),
- * it falls back to the village's generated landscape illustration.
+ * A village cover photo. A village without a photo of its own, or whose image cannot be loaded (offline,
+ * blocked), shows its generated landscape illustration: never a stock photo of somewhere else.
  */
 export function VillagePhoto({
   village,
@@ -24,13 +23,14 @@ export function VillagePhoto({
   eager?: boolean
 }) {
   const [failed, setFailed] = useState(false)
+  const url = src ?? village.coverImage
   return (
     <div className={cn('overflow-hidden bg-mint', className)}>
-      {failed ? (
+      {failed || !url ? (
         <VillageArt seed={village.id} scene={village.art.scene} palette={village.art.palette} label={alt} />
       ) : (
         <img
-          src={src ?? (village.coverImage || photoFor(village))}
+          src={url}
           alt={alt}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"

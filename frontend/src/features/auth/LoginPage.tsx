@@ -3,21 +3,18 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { AlertCircle, KeyRound, LogIn, Mail, ShieldCheck, UserCog, UserRoundSearch } from 'lucide-react'
-import type { Role } from '@/types'
-import { roleLabels } from '@/i18n/labels'
+import { AlertCircle, LogIn, Mail } from 'lucide-react'
 import { Checkbox, Field, Input, PasswordInput } from '@/components/forms/Fields'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/useAuth'
-import { DEMO_ACCOUNTS } from './demo-accounts'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useI18n } from '@/hooks/useI18n'
 import { useToast } from '@/hooks/useToast'
 import { readSettings } from '../settings/settingsStore'
 
 export function LoginPage() {
-  const { t, pick } = useI18n()
-  const { login, loginAsRole } = useAuth()
+  const { t } = useI18n()
+  const { login } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -36,7 +33,6 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { email: '', password: '', remember: true } })
 
@@ -52,23 +48,6 @@ export function LoginPage() {
     welcome(res.user.name)
     navigate(from, { replace: true })
   }
-
-  const quick = async (role: Role) => {
-    setAuthError(null)
-    const res = await loginAsRole(role)
-    if (!res.ok) {
-      setAuthError(res.error)
-      return
-    }
-    welcome(res.user.name)
-    navigate(from, { replace: true })
-  }
-
-  const roles: { role: Role; icon: typeof ShieldCheck }[] = [
-    { role: 'admin', icon: ShieldCheck },
-    { role: 'editor', icon: UserCog },
-    { role: 'reviewer', icon: UserRoundSearch },
-  ]
 
   return (
     <div>
@@ -93,7 +72,7 @@ export function LoginPage() {
                 ? t('Check that the backend is running, then try again.', 'تأكد من أن الخادم يعمل ثم حاول مجددًا.')
                 : authError === 'rate-limited'
                   ? t('Wait a minute, then try again.', 'انتظر دقيقة ثم حاول مجددًا.')
-                  : t('Use a demo account below, or check your details and try again.', 'استخدم أحد الحسابات التجريبية أدناه، أو تحقق من بياناتك وحاول مجددًا.')}
+                  : t('Check your details and try again.', 'تحقق من بياناتك وحاول مجددًا.')}
             </p>
           </div>
         </div>
@@ -119,40 +98,6 @@ export function LoginPage() {
           {isSubmitting ? t('Signing in…', 'جارٍ تسجيل الدخول…') : t('Log in', 'تسجيل الدخول')}
         </Button>
       </form>
-
-      <div className="mt-8 rounded-2xl border border-dashed border-gold/60 bg-gold-50/60 p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-2 text-sm font-semibold text-forest">
-            <KeyRound className="size-4 text-gold" /> {t('Demo access', 'دخول تجريبي')}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setValue('email', DEMO_ACCOUNTS.admin.email, { shouldValidate: true })
-              setValue('password', DEMO_ACCOUNTS.admin.password, { shouldValidate: true })
-            }}
-            className="text-xs font-medium text-olive hover:text-accent-dark"
-          >
-            {t('Fill demo credentials', 'تعبئة بيانات تجريبية')}
-          </button>
-        </div>
-        <p className="mt-1 text-xs text-muted">
-          {t('Or continue instantly with a role:', 'أو تابع مباشرةً بأحد الأدوار:')}
-        </p>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {roles.map((r) => (
-            <button
-              key={r.role}
-              type="button"
-              onClick={() => void quick(r.role)}
-              className="flex flex-col items-center gap-1.5 rounded-xl border border-stone-line bg-white px-2 py-3 text-xs font-medium text-ink transition hover:border-olive-300 hover:text-forest"
-            >
-              <r.icon className="size-4 text-olive" aria-hidden />
-              {pick(roleLabels[r.role])}
-            </button>
-          ))}
-        </div>
-      </div>
 
       <p className="mt-8 text-center text-sm text-muted">
         {t('New to Qaryati?', 'جديد في قريتي؟')}{' '}

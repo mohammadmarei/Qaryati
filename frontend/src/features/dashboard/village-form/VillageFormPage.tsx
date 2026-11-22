@@ -229,7 +229,7 @@ export function VillageFormPage({ mode }: { mode: 'create' | 'edit' }) {
         open={confirmOpen}
         onClose={() => !submitting && setConfirmOpen(false)}
         title={mode === 'create' ? t('Submit this village?', 'إرسال هذه القرية؟') : t('Save changes?', 'حفظ التغييرات؟')}
-        description={t('This updates the local demo data only — nothing is sent to a server.', 'يحدّث هذا البيانات التجريبية المحلية فقط — لا يُرسل شيء إلى أي خادم.')}
+        description={t('Changes are saved to the platform and enter the review queue.', 'تُحفظ التغييرات في المنصة وتدخل قائمة المراجعة.')}
         footer={
           <>
             <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={submitting}>

@@ -20,7 +20,7 @@ export function DashboardLayout() {
 
   const onLogout = () => {
     logout()
-    toast.info(t('You have been logged out', 'تم تسجيل الخروج'), t('Demo session ended on this device.', 'انتهت الجلسة التجريبية على هذا الجهاز.'))
+    toast.info(t('You have been logged out', 'تم تسجيل الخروج'), t('Your session on this device has ended.', 'انتهت جلستك على هذا الجهاز.'))
     navigate('/')
   }
 

@@ -55,9 +55,13 @@ login page: `admin@qaryati.test` / `admin-demo-2026`, and likewise `editor`, `re
 
 ## Not backed by the API yet
 
-These stay as they were:
+The UI says so instead of simulating them:
 
-- password reset, changing one's own password or profile name, and the newsletter form;
+- password reset and changing one's own password: the pages ask the user to email the administrators
+  (contact details in `src/config/contact.ts`); the profile name is saved in this browser only;
+- the home page has no newsletter: it invites visitors to email the team or become contributors;
+- a village or landmark without an image of its own shows its drawn illustration, never a stock photo;
+- the dashboard notifications are the records waiting in the review queue;
 - names added on the History & heritage page are saved as alternative spellings (the page has no type or
   source field); former and historical names, which need a source, are added through the API.
 - cover and landmark images: only `http(s)` URLs are saved. A file picked in the form is not uploaded (it is
