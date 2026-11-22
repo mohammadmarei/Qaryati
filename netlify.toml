@@ -1,0 +1,10 @@
+# Netlify: the read-only online copy of the site (no server). Import the GitHub repo and deploy; nothing to
+# set in the Netlify UI. The data comes from frontend/src/api/static-snapshot.json (refresh: npm run snapshot).
+[build]
+  base = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  VITE_STATIC_PREVIEW = "true"
+  NODE_VERSION = "22"

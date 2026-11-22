@@ -8,6 +8,24 @@
 
 export const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api/v1'
 
+/**
+ * Static preview build (`VITE_STATIC_PREVIEW=true`, used for the Netlify link): there is no backend, so
+ * public GET requests are answered from a snapshot of the API taken with `npm run snapshot`, and every
+ * write or sign-in is refused. Vite drops this code and the snapshot from every other build.
+ */
+export const STATIC_PREVIEW = import.meta.env.VITE_STATIC_PREVIEW === 'true'
+let snapshot: Promise<Record<string, unknown>> | null = null
+
+async function staticAnswer<T>(path: string, method: string): Promise<T> {
+  if (method !== 'GET' || path.startsWith('/auth/')) {
+    throw new ApiError(403, 'READ_ONLY_PREVIEW', 'This online copy is read-only. Signing in and editing work when the full platform runs with its server.')
+  }
+  snapshot ??= import('./static-snapshot.json?raw').then((m) => JSON.parse(m.default) as Record<string, unknown>)
+  const data = (await snapshot)[path]
+  if (data === undefined) throw new ApiError(404, 'NOT_IN_PREVIEW', 'This page is not part of the online copy.')
+  return structuredClone(data) as T
+}
+
 /** One field-level validation message, as the API's error format sends it. */
 export interface ApiErrorDetail {
   field: string
@@ -56,6 +74,7 @@ export interface RequestOptions {
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (import.meta.env.VITE_STATIC_PREVIEW === 'true') return staticAnswer<T>(path, options.method ?? 'GET')
   const url = new URL(`${API_BASE}${path}`, window.location.origin)
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value))
