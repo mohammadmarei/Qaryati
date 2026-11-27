@@ -2,6 +2,8 @@
 
 Owner: person 3 · branch `feature/api-docs`.
 
+**Published documentation: [lah8yvw18u.apidog.io](https://lah8yvw18u.apidog.io)** (public, no sign-in).
+
 All endpoints of Qaryati are described in **one file**: [`openapi.yaml`](openapi.yaml) (OpenAPI 3.0.3).
 Import it into API-Dog and the whole API appears with folders, schemas, examples, auth and error responses.
 The per-module Markdown files in this folder stay as the readable explanation (rules, ADR links);

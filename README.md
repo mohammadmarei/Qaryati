@@ -65,7 +65,7 @@ the public site and the team dashboard read and write through it ([frontend/READ
 | External API | Open-Meteo (place search, elevation) | [ADR-0007](docs/adr/0007-external-geo-provider-port-adapter.md) |
 | Tests | Jest (unit and HTTP tests), k6 (load tests) | [Performance report](docs/performance/README.md) |
 | Packaging | Docker, Docker Compose | — |
-| API documentation | Markdown per module, OpenAPI 3 file for API-Dog | [API-Dog guide](docs/api/api-dog.md) |
+| API documentation | API-Dog (published), OpenAPI 3 file, Markdown per module | [API-Dog docs](https://lah8yvw18u.apidog.io) · [guide](docs/api/api-dog.md) |
 | Frontend | React, TypeScript, Vite (served by nginx in Docker) | — |
 
 ## 3. Architecture
@@ -245,8 +245,8 @@ Base URL `http://localhost:3000/api/v1` · 79 endpoints · JSON with camelCase f
 | External map service | `/geo/places`, `/geo/elevation`, `/geo/status` | [geo.md](docs/api/geo.md) |
 | Health | `/health`, `/health/ready` (outside `/api/v1`) | — |
 
-Every endpoint, with schemas, examples and error responses: **[`docs/api/openapi.yaml`](docs/api/openapi.yaml)**
-(import into API-Dog: [guide](docs/api/api-dog.md)). Naming and response rules:
+Every endpoint, with schemas, examples and error responses, is published on API-Dog: **[lah8yvw18u.apidog.io](https://lah8yvw18u.apidog.io)**.
+The source is [`docs/api/openapi.yaml`](docs/api/openapi.yaml) (import into API-Dog: [guide](docs/api/api-dog.md)). Naming and response rules:
 [api-conventions.md](docs/api-conventions.md).
 
 ## 9. Roles and permissions
@@ -357,7 +357,7 @@ Everything is under [`docs/`](docs/README.md):
   - [ADR-0009 — Population records](docs/adr/0009-population-records.md)
   - [ADR-0010 — History and heritage: events and landmarks](docs/adr/0010-history-heritage-events-and-landmarks.md)
   - [ADR-0011 — Performance: search and village profile](docs/adr/0011-performance-search-and-village-profile.md)
-- API: [OpenAPI file](docs/api/openapi.yaml), [API-Dog guide](docs/api/api-dog.md),
+- API: [published API-Dog docs](https://lah8yvw18u.apidog.io), [OpenAPI file](docs/api/openapi.yaml), [API-Dog guide](docs/api/api-dog.md),
   [conventions](docs/api-conventions.md) and one page per area (section 8)
 - [Performance report](docs/performance/README.md) and [load tests](perf/README.md)
 
@@ -371,7 +371,7 @@ Everything is under [`docs/`](docs/README.md):
 | Running with Docker | `docker-compose.yml` ([section 4](#4-getting-started-with-docker)) |
 | Integration with an external API | Open-Meteo with timeout, retry, circuit breaker, cache ([ADR-0007](docs/adr/0007-external-geo-provider-port-adapter.md)) |
 | Load testing with k6 | [perf/](perf/README.md), [performance report](docs/performance/README.md) |
-| API documentation in API-Dog | [openapi.yaml](docs/api/openapi.yaml), [API-Dog guide](docs/api/api-dog.md) |
+| API documentation in API-Dog | [Published API-Dog docs](https://lah8yvw18u.apidog.io), [openapi.yaml](docs/api/openapi.yaml), [API-Dog guide](docs/api/api-dog.md) |
 | At least 3 ADRs | 11 ADRs ([section 14](#14-documentation)) |
 | Architecture diagram | [Architecture document](docs/architecture/README.md) with 6 diagrams |
 | Data quality: sources, review, conflicting and incomplete data | [Section 10](#10-data-quality-and-provenance) |
