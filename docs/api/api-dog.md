@@ -29,11 +29,11 @@ The per-module Markdown files in this folder stay as the readable explanation (r
 |---|---|---|
 | Auth | 3 | register, login, me |
 | Users | 5 | admin only |
-| Villages | 7 | list/search, details, names, profile, create, update, delete |
+| Villages | 11 | list/search, details, profile, create, update, delete; village names: add, read, edit, delete |
 | Governorates | 1 | |
 | Geography | 8 | location data, suggestions, nearby villages |
 | Population | 5 | person 3 |
-| History & Heritage | 10 | person 3: events and landmarks |
+| History & Heritage | 15 | events, landmarks and cultural practices |
 | Economy & Facilities | 19 | person 3: activities, facilities, agricultural products |
 | Sources | 6 | |
 | Verifications | 3 | review queue |
@@ -43,7 +43,7 @@ The per-module Markdown files in this folder stay as the readable explanation (r
 | Geo (external API) | 3 | wrapper around Open-Meteo |
 | Health | 2 | outside `/api/v1` |
 
-**79 operations in total**, taken from every `@Controller` in `backend/src`.
+**88 operations in total**, taken from every `@Controller` in `backend/src`.
 
 Shared pieces (reused, not repeated): `PageMeta`, `ErrorResponse`, `ErrorDetail`, `VerificationSummary`,
 the parameters `page` / `limit` / `sort`, and the error responses `400 401 403 404 409 422 429 503`.
