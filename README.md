@@ -33,15 +33,16 @@ the public site and the team dashboard read and write through it ([frontend/READ
 ## 1. Features
 
 - **Villages:** list with Arabic and English search (FULLTEXT `ngram` on normalised names), filters,
-  sorting and pagination; details, all names (historical, alternative spellings) and their meaning;
-  create, edit and delete with a publishing minimum.
+  sorting and pagination; details, all names (historical, alternative spellings) and their meaning, with
+  one preferred name per village; create, edit and delete with a publishing minimum.
 - **Whole village page in one request:** `GET /villages/{id}/profile`, cached for 30 s, with the list of
   undocumented fields.
 - **Geography:** coordinates, elevation, land area, and nearby villages with distances; elevation
   suggestions from an external map service.
 - **Population** as a history of figures per year, kind of figure and source; conflicting figures are
   kept side by side and flagged.
-- **History and heritage:** a dated timeline (conflicting dates flagged) and landmarks.
+- **History and heritage:** a dated timeline (conflicting dates flagged), landmarks, and cultural
+  characteristics (crafts, food, agricultural practices, customs, music and dance, dress).
 - **Economy and facilities:** crops, economic activities and public facilities.
 - **Sources and review:** every record can cite a source; new and changed records go to a review queue
   (`pending` → `verified` / `rejected`).
@@ -223,7 +224,7 @@ app with a clear message. `.env.example` (Docker) and `backend/.env.example` (lo
 
 ## 8. API overview
 
-Base URL `http://localhost:3000/api/v1` · 79 endpoints · JSON with camelCase fields · lists return
+Base URL `http://localhost:3000/api/v1` · 88 operations · JSON with camelCase fields · lists return
 `{ data, meta: { page, limit, totalItems, totalPages } }` · every error has the same shape:
 
 ```json
@@ -234,10 +235,10 @@ Base URL `http://localhost:3000/api/v1` · 79 endpoints · JSON with camelCase f
 | Area | Endpoints | Documentation |
 |---|---|---|
 | Auth and users | `/auth/register`, `/auth/login`, `/auth/me`, `/users…` | [auth-users.md](docs/api/auth-users.md) |
-| Villages and governorates | `/villages`, `/villages/{id}`, `/villages/{id}/names`, `/villages/{id}/profile`, `/governorates` | [villages.md](docs/api/villages.md) |
+| Villages and governorates | `/villages`, `/villages/{id}`, `/villages/{id}/names`, `/village-names/{id}`, `/villages/{id}/profile`, `/governorates` | [villages.md](docs/api/villages.md) |
 | Geography | `/villages/{id}/geography`, `/villages/{id}/geography/suggestions`, `/villages/{id}/relations`, `/village-relations/{id}` | [geography.md](docs/api/geography.md) |
 | Population | `/villages/{id}/population-records`, `/population-records/{id}` | [ADR-0009](docs/adr/0009-population-records.md), [OpenAPI](docs/api/openapi.yaml) |
-| History and heritage | `/villages/{id}/historical-events`, `/historical-events/{id}`, `/villages/{id}/landmarks`, `/landmarks/{id}` | [history-heritage.md](docs/api/history-heritage.md) |
+| History and heritage | `/villages/{id}/historical-events`, `/historical-events/{id}`, `/villages/{id}/landmarks`, `/landmarks/{id}`, `/villages/{id}/cultural-practices`, `/cultural-practices/{id}` | [history-heritage.md](docs/api/history-heritage.md) |
 | Economy and facilities | `/villages/{id}/economic-activities`, `/villages/{id}/facilities`, `/agricultural-products`, `/villages/{id}/agricultural-products` | [OpenAPI](docs/api/openapi.yaml) |
 | Sources, review, permissions | `/sources`, `/sources/{id}/usage`, `/verifications`, `/permissions` | [sources-provenance.md](docs/api/sources-provenance.md) |
 | Audit log | `/audit-logs` | [audit-log.md](docs/api/audit-log.md) |
@@ -285,7 +286,7 @@ Historical village data comes from many references that often disagree or have g
 
 ## 11. Database
 
-17 tables in MySQL 8.4, grouped by module. The **[database document](docs/database/README.md)** has the
+18 tables in MySQL 8.4, grouped by module. The **[database document](docs/database/README.md)** has the
 full ERD, the relations and delete rules, and the constraints still worth adding.
 
 ![Tables grouped by module](docs/database/diagrams/02-erd-overview.png)
@@ -406,7 +407,7 @@ Everything is under [`docs/`](docs/README.md):
 
 | Member | Areas |
 |---|---|
-| Mohammad Marei | Core platform and configuration, authentication and users, Docker, frontend, village search and village profile, history and heritage, performance and load tests |
+| Mohammad Marei | Core platform and configuration, authentication and users, Docker, frontend and its connection to the API, village search, names and profile, history and heritage with cultural characteristics, the sourced seed data, integration tests on MySQL, performance and load tests, published API-Dog docs |
 | Karam Khader | Database schema, entities and SQL scripts, villages (repository, create, edit, delete), geography, integration tests |
 | Ayham Yaseen | Population, economy and facilities, API conventions, OpenAPI file and API-Dog guide |
 | Anan Abu Khader | Architecture and ADRs, sources and review workflow, permission policy, audit log, external map API, conflicting and incomplete data (data-quality reports), ERD and documentation |

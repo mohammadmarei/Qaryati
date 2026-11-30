@@ -3,7 +3,7 @@
 The database is **MySQL 8.4** ([ADR-0003](../adr/0003-mysql-with-typeorm-and-migrations.md)). The tables
 come from the team's base schema (`qaryati schema.sql`); later changes go through migrations in
 `backend/src/core/database/migrations`. This page describes the schema as it is on `main` after the
-migrations: 17 tables, all `InnoDB`, character set `utf8mb4`.
+migrations: 18 tables, all `InnoDB`, character set `utf8mb4`.
 
 ## 1. Overview
 
@@ -294,7 +294,7 @@ the permission policy, e.g. `source`, `population-record`) and `entity_id` (whic
 - **Bilingual text** is stored as pairs of columns (`name_ar` / `name_eng`, `description_ar` /
   `description_eng`, …), so each language can be edited, searched and verified separately.
 - **Names:** `village.current_name` is the main name; `village_name` holds every other name (historical,
-  alternative spellings) with its type, meaning and source, and an `is_preferred` flag.
+  alternative spellings) with its type, meaning and source, and an `is_preferred` flag (at most one preferred name per village, enforced by a unique index).
 - **Population is a history, not a number:** one row per village, year, source and kind of figure.
   Different sources may disagree; both rows are kept (strategy:
   [ADR-0008](../adr/0008-conflicting-and-incomplete-data.md)).
@@ -317,7 +317,6 @@ adding them as constraints would protect the data from scripts and concurrent re
 | Rule | Today | Possible constraint |
 |---|---|---|
 | One verification row per record | Service keeps one row | `UNIQUE (entity_type, entity_id)` on `verification` |
-| Only one preferred name per village | Not enforced | Functional unique index on `(IF(is_preferred, village_id, NULL))` |
 | The same population figure is stored once | Service check (`409 POPULATION_DUPLICATE`) | `UNIQUE (village_id, reference_year, source_id, type_of_figure)` |
 | A village is not linked to itself, and each pair once | Not enforced | `CHECK (village_id <> related_village_id)` and `UNIQUE (village_id, related_village_id)` |
 | Valid ranges (year, coordinates, distance ≥ 0) | DTO validation | `CHECK` constraints (enforced since MySQL 8.0.16) |
@@ -326,3 +325,7 @@ adding them as constraints would protect the data from scripts and concurrent re
 Two columns may also be worth revisiting with the team: `sources.related_villages` (free text, while the
 links between villages and sources already live in the `source_id` columns) and `facilities.count`
 (`VARCHAR`, so counts cannot be summed or compared).
+
+Already enforced by migrations: **one preferred name per village** (functional unique index
+`uq_vn_one_preferred` on `(IF(is_preferred, village_id, NULL))`) and the **category of a cultural practice**
+(`CHECK` constraint `chk_cp_category`).
